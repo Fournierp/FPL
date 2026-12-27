@@ -134,3 +134,4 @@ data/fpl_official/vaastav
 data/fpl_review/
 fplr_credentials.json
 cookies.pkl
+data/predictions/players/backtest/*.csv.gz

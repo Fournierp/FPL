@@ -37,6 +37,14 @@ Builds one row per player and gameweek since 2016-17, to train the points model.
 python3 processing/player_history.py
 ```
 
+### Player Points
+
+Predicts every player's points for the next six gameweeks. See [modeling/players](modeling/players/README.md) for the method and the results.
+
+```{bash}
+python3 modeling/players/predict.py
+```
+
 ## Features
 
 - Github Actions to scrape:
