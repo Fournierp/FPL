@@ -4,11 +4,31 @@ Predicts the FPL points of every player for the next one to six gameweeks, from 
 
 ```bash
 python modeling/players/predict.py        # next six gameweeks, needs the FPL site
+python modeling/players/optimizer_export.py  # the same, for the FPL-Optimization app
 python modeling/players/backtest.py       # test on past seasons, about 10 minutes
 python modeling/players/test_features.py  # check that nothing leaks from the future
+python modeling/players/test_optimizer_export.py
 ```
 
 Update the history first with `python processing/player_history.py --live`. `predict.py` warns when finished gameweeks are missing.
+
+## Feeding the team optimizer
+
+Before each deadline, once the last gameweek is finished:
+
+```bash
+python processing/player_history.py --live
+python modeling/players/optimizer_export.py --team-id 123456 --optimizer ../FPL-Optimization
+```
+
+This writes `data/projections/enriched_expected_points_GW<next>.csv` in the app's folder, replacing any file already there for that gameweek. Without `--optimizer` it goes to `data/predictions/optimizer/`. Without `--team-id` it uses `team-id` in `info.json`.
+
+- The FPL team id changes every season. Use the same one in the app's sidebar. The script prints the team's name and squad to check.
+- `purchase_price` is today's price for everyone, because that is what the app pays when it buys.
+- `selling_price` is today's price, except for your squad: what you paid plus half of the profit, rounded down. What you paid comes from your transfers on the FPL site, leaving out free hits, or the price at the start of the season for players you never transferred in. This assumes the team was entered before GW1.
+- `xMins` is the expected minutes per match: the chances of a short and of a long appearance, times the usual minutes in each case.
+- Players who share a name get their club added, such as `Palmer (CHE)`.
+- `<gw>_Pts` and `<gw>_xMins` repeat the values by gameweek, which the app's free hit plans read.
 
 ## How it works
 

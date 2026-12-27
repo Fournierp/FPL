@@ -45,6 +45,12 @@ Predicts every player's points for the next six gameweeks. See [modeling/players
 python3 modeling/players/predict.py
 ```
 
+To write them for the FPL-Optimization app, with the selling prices of your squad:
+
+```{bash}
+python3 modeling/players/optimizer_export.py --team-id 123456 --optimizer ../FPL-Optimization
+```
+
 ## Features
 
 - Github Actions to scrape:
