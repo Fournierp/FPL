@@ -29,6 +29,14 @@ pip install -r requirements.txt
 python3 modeling/fixtures/dixon_coles.py
 ```
 
+### Player History
+
+Builds one row per player and gameweek since 2016-17, to train the points model. See [data/player_history](data/player_history/README.md) for the columns and coverage.
+
+```{bash}
+python3 processing/player_history.py
+```
+
 ## Features
 
 - Github Actions to scrape:
