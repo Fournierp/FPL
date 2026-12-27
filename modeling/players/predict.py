@@ -88,7 +88,8 @@ def predict(history, rows):
         rows (pd.DataFrame): Output of `upcoming`
 
     Returns:
-        (pd.DataFrame): One row per player and gameweek
+        (pd.DataFrame): One row per player and gameweek. x_points is the sum
+            over the gameweek's matches, x_minutes the minutes per match
     """
     rows = features.prepare(rows.reindex(columns=history.columns))
     everything = pd.concat([history, rows], ignore_index=True)
@@ -106,15 +107,34 @@ def predict(history, rows):
     test = test[test['asof'] == first]
 
     test = test.join(PointsModel().fit(train).predict(test))
-    return per_gameweek(test)
+    test['x_minutes'] = expected_minutes(train, test)
+    test['matches'] = 1
+    table = per_gameweek(test, columns=('x_points', 'x_minutes', 'matches'))
+    table['x_minutes'] /= table['matches']
+    return table
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--horizon', type=int, default=6,
-                        help='gameweeks to predict (tested up to 6)')
-    args = parser.parse_args()
+def expected_minutes(train, test):
+    """ Minutes per match: the chances of 1 to 59 and of 60 or more, times
+    the average minutes of players of that position in each case """
+    typical = (
+        train.groupby(['position', 'minutes_class'])['post_minutes'].mean())
+    short, full = (
+        test['position'].map(typical.xs(c, level='minutes_class'))
+        for c in (1, 2))
+    return (test['p_play'] - test['p_60']) * short + test['p_60'] * full
 
+
+def predict_next(horizon):
+    """ Predict the coming gameweeks from today's FPL site
+
+    Args:
+        horizon (int): Number of gameweeks
+
+    Returns:
+        (tuple): Output of `predict`, the API's bootstrap-static page, the
+            season and the gameweek of the next deadline
+    """
     static, fixtures = get('bootstrap-static'), get('fixtures')
     next_gw = next(e['id'] for e in static['events'] if e['is_next'])
     year = int(static['events'][0]['deadline_time'][:4])
@@ -128,7 +148,17 @@ def main():
               '--live once the gameweeks in between are finished.')
 
     predictions = predict(
-        history, upcoming(static, fixtures, season, next_gw, args.horizon))
+        history, upcoming(static, fixtures, season, next_gw, horizon))
+    return predictions, static, season, next_gw
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--horizon', type=int, default=6,
+                        help='gameweeks to predict (tested up to 6)')
+    args = parser.parse_args()
+
+    predictions, static, season, next_gw = predict_next(args.horizon)
     names = ['player_code', 'element', 'web_name', 'position', 'team']
     table = predictions.pivot(
         index=names, columns='gw', values='x_points')
