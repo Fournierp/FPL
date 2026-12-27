@@ -4,6 +4,8 @@ Sources
     * vaastav/Fantasy-Premier-League: FPL points per player and fixture, plus
       the git history of players_raw.csv, which holds what FPL published
       before each deadline (ep_next, injury status, form, ...).
+    * The official FPL API, for finished gameweeks of the current season that
+      the archive does not have yet. Saved in data/player_history/official/.
     * data/fbref and data/understat: shot and chance quality data.
 
 Outputs, in data/player_history/
@@ -16,7 +18,7 @@ Columns starting with pre_ were known at the deadline. Columns starting with
 post_ were only known after the match and must be lagged before they are used
 as features.
 
-Usage: python processing/player_history.py [--update] [--ref COMMIT]
+Usage: python processing/player_history.py [--update] [--live] [--ref COMMIT]
 """
 import argparse
 import difflib
@@ -25,13 +27,17 @@ import os
 import re
 import subprocess
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pandas as pd
+import requests
 
+API = 'https://fantasy.premierleague.com/api'
 ARCHIVE_URL = 'https://github.com/vaastav/Fantasy-Premier-League.git'
 ARCHIVE = 'data/fpl_official/vaastav/archive'
 OUTPUT = 'data/player_history'
+OFFICIAL = os.path.join(OUTPUT, 'official')
 
 POSITIONS = {1: 'GK', 2: 'DEF', 3: 'MID', 4: 'FWD'}
 
@@ -125,11 +131,50 @@ def read_archive(ref, path):
 
 # FPL data
 
+def get_api(path):
+    response = requests.get(f'{API}/{path}/', timeout=30)
+    response.raise_for_status()
+    return response.json()
+
+
+def fetch_official(ref, season):
+    """Save the finished gameweeks the archive lacks for the current season."""
+    data = get_api('bootstrap-static')
+    if data['events'][0]['deadline_time'][:4] != season[:4]:
+        print('The FPL site is not on season', season)
+        return
+    archived = read_archive(ref, f'data/{season}/gws/merged_gw.csv').GW.max()
+    # data_checked: bonus points and corrections are final
+    wanted = [e['id'] for e in data['events']
+              if e['data_checked'] and e['id'] > archived]
+    players = pd.DataFrame(data['elements'])
+    with ThreadPoolExecutor(8) as pool:
+        details = pool.map(lambda i: get_api(f'element-summary/{i}'), players.id)
+        rows = [row for detail in details for row in detail['history']]
+    gws = pd.DataFrame(rows)
+    gws = gws[gws['round'].isin(wanted)].assign(GW=lambda x: x['round'])
+    os.makedirs(OFFICIAL, exist_ok=True)
+    compression = {'method': 'gzip', 'mtime': 0}
+    gws.to_csv(f'{OFFICIAL}/{season}_gameweeks.csv.gz', index=False,
+               compression=compression)
+    columns = ['id', 'code', 'first_name', 'second_name', 'web_name',
+               'element_type', 'team', 'team_code']
+    players[columns].to_csv(f'{OFFICIAL}/{season}_players.csv.gz', index=False,
+                            compression=compression)
+    print('Official FPL site: gameweeks', wanted)
+
+
 def load_season(ref, season):
     """One row per player and fixture for a season."""
     path = f'data/{season}'
     gws = read_archive(ref, f'{path}/gws/merged_gw.csv')
     players = read_archive(ref, f'{path}/players_raw.csv')
+    if os.path.exists(f'{OFFICIAL}/{season}_gameweeks.csv.gz'):
+        recent = pd.read_csv(f'{OFFICIAL}/{season}_gameweeks.csv.gz')
+        gws = pd.concat([gws, recent[recent.GW > gws.GW.max()]], ignore_index=True)
+        latest = pd.read_csv(f'{OFFICIAL}/{season}_players.csv.gz')
+        players = pd.concat([players, latest[~latest.id.isin(players.id)]],
+                            ignore_index=True)
     listed = git('ls-tree', '--name-only', ref, f'{path}/').decode().split()
     if f'{path}/teams.csv' in listed:
         teams = read_archive(ref, f'{path}/teams.csv').set_index('id')['name']
@@ -459,6 +504,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--update', action='store_true',
                         help='fetch the latest archive first')
+    parser.add_argument('--live', action='store_true',
+                        help='add finished gameweeks from the FPL site')
     parser.add_argument('--ref', default='HEAD', help='archive commit to use')
     args = parser.parse_args()
 
@@ -469,6 +516,8 @@ def main():
     seasons = [x[5:] for x in listed if re.fullmatch(r'data/\d{4}-\d{2}', x)]
 
     prefetch(ref, seasons)
+    if args.live:
+        fetch_official(ref, seasons[-1])
 
     tables = []
     for season in seasons:

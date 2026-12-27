@@ -6,14 +6,15 @@ Training data for the points model, built by `processing/player_history.py`.
 - `fixtures/<season>.csv.gz`: one row per player and match, with the opponent and venue.
 - `coverage.csv`: players, forecasts and match rates for every gameweek.
 - `name_matches.csv`: how each FBref and Understat name was tied to an FPL player.
+- `official/`: gameweeks taken from the FPL site because the archive did not have them yet.
 
-Rebuild from the repository root, adding `--update` to fetch new gameweeks first:
+Rebuild from the repository root. `--update` fetches the latest archive, and `--live` adds this season's finished gameweeks from the FPL site:
 
 ```bash
-python processing/player_history.py
+python processing/player_history.py --update --live
 ```
 
-The script clones [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) into `data/fpl_official/vaastav/archive`, which git ignores. These files were built from commit `7ca01d38`.
+The script clones [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) into `data/fpl_official/vaastav/archive`, which git ignores. These files were built from commit `7ca01d38`, plus gameweeks 11 to 16 of 2026-27 from the FPL site.
 
 ## What was known when
 
@@ -42,10 +43,11 @@ Columns without a prefix identify the player, club and match. `player_code` stay
 | 2023-24 | 38 | 37 | FPL |
 | 2024-25 | 38 | 35 | FPL |
 | 2025-26 | 38 | 11 | FPL |
-| 2026-27 | 10 | 2 | FPL |
+| 2026-27 | 16 | 2 | FPL |
 
 ## Things to know
 
+- Read the files with `pd.read_csv(path, low_memory=False)`.
 - A player has no row in a gameweek in which their club did not play.
 - 2022-23 has no gameweek 7: every match was postponed.
 - In 2019-20 the archive numbers the last nine gameweeks 39 to 47. They are 30 to 38 here.
