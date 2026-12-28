@@ -1,5 +1,5 @@
 # Deprecated: the scrapers are no longer maintained, so this only runs by hand.
-# See scraping/README.md.
+# See README.md.
 on:
   workflow_dispatch:
 
