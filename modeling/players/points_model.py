@@ -1,13 +1,3 @@
-"""Expected FPL points per player and fixture.
-
-The prediction is built in three steps:
-    1. Minutes: the chance of no minutes, of 1 to 59 and of 60 or more.
-    2. Points given the minutes, under the rules every season shares.
-    3. The chance of earning the defensive contribution points, which only
-       exist since 2025-26. Kept apart so that older seasons stay usable.
-
-Expected points = sum over minutes of P(minutes) * E(points | minutes).
-"""
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import (

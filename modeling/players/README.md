@@ -14,8 +14,6 @@ Update the history first with `python processing/player_history.py --live`. `pre
 
 ## How it works
 
-[docs/points-model/index.html](../../docs/points-model/index.html) explains the model visually, with an example to play with, its features and its training matches. Open it in a browser.
-
 1. **Minutes.** The chance that a player gets no minutes, 1 to 59, or 60 or more.
 2. **Points given the minutes**, under the rules every season shares.
 3. **Defensive contribution points**, predicted apart and added from 2025-26 on, when they began. Older seasons therefore stay usable for steps 1 and 2.
@@ -25,6 +23,8 @@ Expected points are the sum over the three cases of step 1. All three parts are 
 The features are recent minutes, rates per 90 (points, expected goals and assists, bonus, defensive actions...) over three time spans, price, ownership, injury status, and expected goals for both teams. Those come from attack and defence ratings refitted on past scores before each gameweek (`features.team_ratings`). They are Poisson ratings like the ones in `modeling/fixtures/dixon_coles.py`, which itself reads FiveThirtyEight files.
 
 FPL's own forecast is not used, neither as a feature nor as a baseline.
+
+[docs/points-model/index.html](../../docs/points-model/index.html) explains the model visually, with an example to play with, its features and its training matches. Open it in a browser.
 
 ## Results
 

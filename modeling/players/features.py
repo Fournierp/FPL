@@ -1,11 +1,4 @@
-"""Features for the player points model.
-
-Every feature describes what was known before a deadline. A row stands for one
-player in one fixture, seen from `horizon` gameweeks away: with horizon 1 the
-fixture is in the gameweek whose deadline is next, with horizon 3 it is two
-gameweeks later. Only the fixture itself (opponent and venue) is taken from
-the gameweek being predicted.
-"""
+"""Only the opponent and venue may come from the gameweek being predicted."""
 import glob
 import os
 
