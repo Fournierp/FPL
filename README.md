@@ -24,13 +24,13 @@ uv run --locked python modeling/fixtures/dixon_coles.py
 
 ## Features
 
-- Github Actions to scrape:
+- Predictions of match scores
+
+- Scrapers, deprecated and kept for reference only (see [scraping](scraping/README.md)):
   - Daily betting odds
   - FiveThirtyEight SPIs before the games
   - FPL ownership data per gameweek
-  - FPL Review Predictive data (Deprecated)
-
-- Predictions of match scores
+  - FPL Review Predictive data
 
 
 ## Release history
