@@ -44,11 +44,19 @@ uv run --locked python modeling/players/predict.py
 
 - Predictions of match scores
 
-- Scrapers, deprecated and kept for reference only (see [scraping](scraping/README.md)):
+- Scrapers (deprecated, see below):
   - Daily betting odds
   - FiveThirtyEight SPIs before the games
   - FPL ownership data per gameweek
   - FPL Review Predictive data
+
+### Deprecated scrapers
+
+The scripts in `scraping/` are no longer maintained. They are kept to show how the files in `data/` were collected, and may not run: some of the sites they read have changed or closed.
+
+- To install the packages only they need: `uv sync --locked --group scraping`.
+- Their GitHub workflows no longer run on a schedule, but can still be started by hand.
+- Do not run `scraping/schedule.py`: it would bring the schedules back, with workflows that install from the deleted `requirements.txt`.
 
 
 ## Release history

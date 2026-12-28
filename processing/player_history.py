@@ -1,25 +1,4 @@
-"""Build the player history tables used to train the points model.
-
-Sources
-    * vaastav/Fantasy-Premier-League: FPL points per player and fixture, plus
-      the git history of players_raw.csv, which holds what FPL published
-      before each deadline (ep_next, injury status, form, ...).
-    * The official FPL API, for finished gameweeks of the current season that
-      the archive does not have yet. Saved in data/player_history/official/.
-    * data/fbref and data/understat: shot and chance quality data.
-
-Outputs, in data/player_history/
-    * fixtures/<season>.csv.gz: one row per player and fixture.
-    * gameweeks/<season>.csv.gz: one row per player and gameweek.
-    * coverage.csv: rows, forecasts and match rates per gameweek.
-    * name_matches.csv: how each FBref / Understat name was tied to a player.
-
-Columns starting with pre_ were known at the deadline. Columns starting with
-post_ were only known after the match and must be lagged before they are used
-as features.
-
-Usage: python processing/player_history.py [--update] [--live] [--ref COMMIT]
-"""
+"""pre_ columns were known at the deadline, post_ only after the match."""
 import argparse
 import difflib
 import io
@@ -501,7 +480,7 @@ def check(fixtures, gameweeks):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser = argparse.ArgumentParser()
     parser.add_argument('--update', action='store_true',
                         help='fetch the latest archive first')
     parser.add_argument('--live', action='store_true',
