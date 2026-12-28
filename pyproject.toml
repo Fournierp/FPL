@@ -9,6 +9,7 @@ dependencies = [
     "matplotlib>=3.10",
     "numpy>=2.1",
     "pandas>=2.2.3,<3",
+    "pymc>=6.0,<7",
     "requests>=2.32",
     "scipy>=1.15",
     "tqdm>=4.67",
