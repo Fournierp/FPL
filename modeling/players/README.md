@@ -13,6 +13,8 @@ python modeling/players/test_points_model.py  # check that ruled-out players get
 
 Update the history first with `python processing/player_history.py --live`. `predict.py` warns when finished gameweeks are missing.
 
+Expected goals and assists come from FotMob for every match since 2020-21, read from `data/fotmob/<year>.csv.gz`. Git ignores those files, so collect them with `scraping/fotmob.py` (see the main README): all seasons from 2020 once, then the current one after each gameweek. Where a match is missing the model uses FPL's own numbers, which are nearly the same, then Understat, FBref, and FPL's threat and creativity.
+
 ## How it works
 
 1. **Minutes.** The chance that a player gets no minutes, 1 to 59, or 60 or more. The next gameweek has its own model, since injury news says much more about it than about later ones. Players FPL lists at 0% get at most a 4% chance of playing it, which is how often such regular starters did play when the news was under two days old.
@@ -53,7 +55,7 @@ Average points per gameweek of the 4-4-2 each method would pick, with no budget 
 
 | | 2024-25 | 2025-26 | 2026-27 to GW16 |
 | --- | --- | --- | --- |
-| **Model** | 60.2 | 56.5 | 52.9 |
+| **Model** | 59.6 | 56.6 | 53.8 |
 | Average, last 38 matches | 51.1 | 43.6 | 46.9 |
 | Average, last 20 | 49.7 | 47.1 | 48.8 |
 | Average, last 10 | 49.3 | 42.2 | 48.6 |
@@ -64,19 +66,21 @@ Six gameweeks ahead:
 
 | | 2024-25 | 2025-26 | 2026-27 to GW16 |
 | --- | --- | --- | --- |
-| **Model** | 52.9 | 47.0 | 40.6 |
+| **Model** | 50.9 | 48.0 | 41.8 |
 | Average, last 38 matches | 48.6 | 40.3 | 41.4 |
 | Average, last 20 | 45.5 | 42.4 | 40.3 |
 | Average, last 10 | 45.4 | 41.6 | 35.7 |
 | Average, last 5 | 43.9 | 39.6 | 34.4 |
 | Random past result | 14.1 | 14.4 | 16.2 |
 
+Taking expected goals from FotMob instead of FPL left the error in these three seasons unchanged (0.01%). In 2022-23, where FPL has none before gameweek 16, the error on regulars fell by 0.13% (95% interval 0.04% to 0.22%).
+
 The full tables are in `data/predictions/players/backtest/`: `metrics.csv` (by season, horizon, position and method), `improvement.csv` and `best_eleven.csv`.
 
 ## Limits
 
 - Single matches are mostly luck. Among regulars the model's rank correlation with actual points is only 0.31 to 0.40, against 0.16 to 0.28 for the averages over 10 to 38 matches.
-- Six gameweeks ahead, the model's eleven does no better than the last 38 matches average in 2026-27. That is only 11 gameweeks.
+- Six gameweeks ahead, the model's eleven does about as well as the last 38 matches average in 2026-27. That is only 11 gameweeks.
 - Injury status is missing for most of 2025-26 and 2026-27 in the history, so the test there ran largely without it. `predict.py` does have it.
 - Fixtures several gameweeks ahead use the final schedule. Postponements and double gameweeks were not all known at the time. This holds for the baselines too.
 - Defensive contribution counts from 2016-17 to 2018-19 come from another provider. They carry the model only in the first gameweeks of 2025-26.

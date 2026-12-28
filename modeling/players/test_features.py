@@ -4,7 +4,8 @@ import pandas as pd
 import features
 from baselines import NAMES, add_baselines
 
-SEASON = '2025-26'
+SEASONS = ['2021-22', '2023-24', '2024-25', '2025-26']
+SEASON = SEASONS[-1]
 GW = 10
 
 
@@ -25,11 +26,8 @@ def inputs(raw, horizon):
 
 
 def test_results_after_the_deadline_do_not_matter():
-    raw = pd.concat([
-        pd.read_csv(f'{features.HISTORY}/fixtures/{season}.csv.gz',
-                    low_memory=False)
-        for season in ['2021-22', '2023-24', '2024-25', '2025-26']],
-        ignore_index=True)
+    raw = features.read_fixtures()
+    raw = raw[raw['season'].isin(SEASONS)].reset_index(drop=True)
     later = (raw['season'] == SEASON) & (raw['gw'] >= GW)
     changed = raw.copy()
     rng = np.random.default_rng(0)
