@@ -14,6 +14,19 @@ uv sync --locked
 
 ## Usage Example
 
+### FotMob Expected Goals
+
+Saves every finished Premier League match from [FotMob](https://www.fotmob.com/), with player stats and shots, then writes one row per player and match to `data/fotmob/<year>.csv.gz`. The year is the one in which the season starts. Seasons before 2020-21 have no expected goals.
+
+```{bash}
+uv run --locked python scraping/fotmob.py 2024 2025
+```
+
+- With no year, it collects the current season. Matches already saved are not requested again.
+- `player_code` is FPL's own player code, so the rows join to FPL data by player and match date.
+- It reads one page every two seconds, about 15 minutes per season, and stops if FotMob refuses a request.
+- Check FotMob's [terms](https://www.fotmob.com/tos.txt) before running it. Git ignores the data.
+
 ### Fixture Predictions
 
 `monte_carlo.py` simulates the rest of the 2021-22 season with the Bayesian model. It needs two things that are not in this repository: `data/fpl_official/vaastav/data/2021-22/teams.csv`, and match data from before the end of that season, so that there are games left to simulate.
@@ -52,7 +65,7 @@ uv run --locked python modeling/players/predict.py
 
 ### Deprecated scrapers
 
-The scripts in `scraping/` are no longer maintained. They are kept to show how the files in `data/` were collected, and may not run: some of the sites they read have changed or closed.
+Apart from `fotmob.py`, the scripts in `scraping/` are no longer maintained. They are kept to show how the files in `data/` were collected, and may not run: some of the sites they read have changed or closed.
 
 - To install the packages only they need: `uv sync --locked --group scraping`.
 - Their GitHub workflows no longer run on a schedule, but can still be started by hand.
@@ -82,6 +95,8 @@ The scripts in `scraping/` are no longer maintained. They are kept to show how t
 [FBref](https://fbref.com/en/) - Football Stats and History Statistics, scores and history
 
 [FiveThirtyEight](https://projects.fivethirtyeight.com/soccer-predictions/premier-league/) - Forecasts and Soccer Power Index (SPI) ratings
+
+[FotMob](https://www.fotmob.com/) - Expected goals and assists per match
 
 [FPL Review](https://fplreview.com/) - FPL Predictions
 
