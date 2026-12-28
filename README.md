@@ -6,27 +6,22 @@ Fantasy Premier League related analytics. In this repository, I conduct data ana
 
 ## Installation
 
-Firstly, ensure that you have pip install. In which case follow these steps using the command line:
+This project uses [uv](https://docs.astral.sh/uv/). [Install uv](https://docs.astral.sh/uv/getting-started/installation/), then install Python 3.13 and the required libraries from the root of the repository:
 
 ```{bash}
-curl https://bootstrap.pypa.io/get-pip.py -o get-pip.py
-python get-pip.py
-```
-
-Then install the required libraries listed in the requirements.txt
-
-```{bash}
-pip install -r requirements.txt
+uv sync --locked
 ```
 
 ## Usage Example
 
 ### Fixture Predictions
 
+`monte_carlo.py` simulates the rest of the 2021-22 season with the Bayesian model. It needs two things that are not in this repository: `data/fpl_official/vaastav/data/2021-22/teams.csv`, and match data from before the end of that season, so that there are games left to simulate.
+
 **Note:** Prior to running this, add the command line argument with *predict* if you want to see the prediction for next gameweek and *backtest* if you want to save evaluate the model on a whole season.
 
 ```{bash}
-python3 modeling/fixtures/dixon_coles.py
+uv run --locked python modeling/fixtures/dixon_coles.py
 ```
 
 ### Player History
@@ -39,13 +34,21 @@ python3 processing/player_history.py
 
 ## Features
 
-- Github Actions to scrape:
+- Predictions of match scores
+
+- Scrapers (deprecated, see below):
   - Daily betting odds
   - FiveThirtyEight SPIs before the games
   - FPL ownership data per gameweek
-  - FPL Review Predictive data (Deprecated)
+  - FPL Review Predictive data
 
-- Predictions of match scores
+### Deprecated scrapers
+
+The scripts in `scraping/` are no longer maintained. They are kept to show how the files in `data/` were collected, and may not run: some of the sites they read have changed or closed.
+
+- To install the packages only they need: `uv sync --locked --group scraping`.
+- Their GitHub workflows no longer run on a schedule, but can still be started by hand.
+- Do not run `scraping/schedule.py`: it would bring the schedules back, with workflows that install from the deleted `requirements.txt`.
 
 
 ## Release history

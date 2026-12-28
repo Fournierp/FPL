@@ -7,8 +7,8 @@ import sys
 from utils import odds, clean_sheet, time_decay, score_mtx, get_next_gw
 from ranked_probability_score import ranked_probability_score, match_outcome
 
-import pymc3 as pm
-import theano.tensor as tt
+import pymc as pm
+import pytensor.tensor as pt
 
 
 class Bayesian:
@@ -71,7 +71,7 @@ class Bayesian:
         """ Build the model
 
         Returns:
-            pymc3.Model: untrained model
+            pymc.Model: untrained model
         """
         home_idx, teams = pd.factorize(self.games["team1"], sort=True)
         away_idx, _ = pd.factorize(self.games["team2"], sort=True)
@@ -104,27 +104,27 @@ class Bayesian:
             # apply sum zero constraints
             atts = pm.Deterministic(
                 "atts",
-                atts_star - tt.mean(atts_star))
+                atts_star - pt.mean(atts_star))
             defs = pm.Deterministic(
                 "defs",
-                defs_star - tt.mean(defs_star))
+                defs_star - pt.mean(defs_star))
 
             # calulate theta
-            home_theta = tt.exp(
+            home_theta = pt.exp(
                 intercept + atts[home_team] + defs[away_team] + home)
-            away_theta = tt.exp(
+            away_theta = pt.exp(
                 intercept + atts[away_team] + defs[home_team])
 
             # likelihood of observed data
             pm.Potential(
                 'home_goals',
-                self.games["weight"].values * pm.Poisson.dist(mu=home_theta).logp(
-                    score1_obs)
+                self.games["weight"].values * pm.logp(
+                    pm.Poisson.dist(mu=home_theta), score1_obs)
             )
             pm.Potential(
                 'away_goals',
-                self.games["weight"].values * pm.Poisson.dist(mu=away_theta).logp(
-                    score2_obs)
+                self.games["weight"].values * pm.logp(
+                    pm.Poisson.dist(mu=away_theta), score2_obs)
             )
 
         return model
@@ -218,25 +218,13 @@ class Bayesian:
         Returns:
             pd.DataFrame: Fixtures with game odds
         """
-        with self.model:
-            pm.set_data(
-                {
-                    "home_team": games.hg.values,
-                    "away_team": games.ag.values,
-                    "score1_obs": np.repeat(0, games.ag.values.shape[0]),
-                    "score2_obs": np.repeat(0, games.ag.values.shape[0]),
-                }
-            )
-
-            post_pred = pm.sample_posterior_predictive(self.trace.posterior)
-
         parameter_df = (
             pd.DataFrame()
             .assign(attack=[
-                np.mean([x[team] for x in self.trace.posterior["atts"]])
+                np.mean([x[team] for x in self.trace["atts"]])
                 for team in range(self.league_size)])
             .assign(defence=[
-                np.mean([x[team] for x in self.trace.posterior["defs"]])
+                np.mean([x[team] for x in self.trace["defs"]])
                 for team in range(self.league_size)])
             .assign(team=np.array(self.teams.team_index.values))
         )
@@ -248,20 +236,31 @@ class Bayesian:
             .rename(columns={"attack": "attack2", "defence": "defence2"})
             .drop("team_y", axis=1)
             .drop("team_x", axis=1)
-            .assign(home_adv=np.mean([x for x in self.trace.posterior["home"]]))
-            .assign(intercept=np.mean([x for x in self.trace.posterior["intercept"]]))
+            .assign(home_adv=np.mean([x for x in self.trace["home"]]))
+            .assign(intercept=np.mean([x for x in self.trace["intercept"]]))
         )
 
-        fixtures_df["score1_infered"] = post_pred["home_goals"].mean(axis=0)
-        fixtures_df["score2_infered"] = post_pred["away_goals"].mean(axis=0)
+        # Draw goals from every posterior sample: one row per sample and one
+        # column per fixture
+        hg, ag = fixtures_df["hg"].values, fixtures_df["ag"].values
+        intercept = self.trace["intercept"][:, None]
+        home = self.trace["home"][:, None]
+        atts, defs = self.trace["atts"], self.trace["defs"]
+        home_goals = np.random.poisson(
+            np.exp(intercept + atts[:, hg] + defs[:, ag] + home))
+        away_goals = np.random.poisson(
+            np.exp(intercept + atts[:, ag] + defs[:, hg]))
+
+        fixtures_df["score1_infered"] = home_goals.mean(axis=0)
+        fixtures_df["score2_infered"] = away_goals.mean(axis=0)
         fixtures_df["home_win_p"] = (
-            (post_pred["home_goals"] > post_pred["away_goals"]).mean(axis=0)
+            (home_goals > away_goals).mean(axis=0)
             )
         fixtures_df["away_win_p"] = (
-            (post_pred["home_goals"] < post_pred["away_goals"]).mean(axis=0)
+            (home_goals < away_goals).mean(axis=0)
             )
         fixtures_df["draw_p"] = (
-            (post_pred["home_goals"] == post_pred["away_goals"]).mean(axis=0)
+            (home_goals == away_goals).mean(axis=0)
             )
 
         return fixtures_df
