@@ -27,7 +27,9 @@ The features are recent minutes, rates per 90 (points, expected goals and assist
 
 FPL's own forecast is not used, neither as a feature nor as a baseline.
 
-[docs/points-model/index.html](../../docs/points-model/index.html) explains the model visually, with an example to play with, its features and its training matches. Open it in a browser.
+[docs/points-model](../../docs/points-model/README.md) explains the model, its features and its training matches. Open its `index.html` in a browser for an example to play with.
+
+[docs/fpl-review](../../docs/fpl-review/README.md) compares the model with FPL Review's past predictions, in scores only.
 
 ## Results
 
