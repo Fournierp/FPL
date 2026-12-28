@@ -90,22 +90,23 @@ The full tables are in `data/predictions/players/backtest/`: `metrics.csv` (by s
 
 ## Against FPL Review
 
-`fpl_review.py` scores the model against FPL Review's past predictions, saved in the FPL-Scraper-secret repository for 2020-21 to 2022-23. Those are earlier seasons than the test above, so the model is refitted on the matches before them.
+`fpl_review.py` scores the model against FPL Review's past Massive Data predictions, the `fplreview_mp.csv` files in the FPL-Scraper-secret repository, from 2021-22 GW24 to 2022-23 GW38. Those are earlier seasons than the test above, so the model is refitted on the matches before them.
 
 ```bash
 python modeling/players/fpl_review.py ../FPL-Scraper-secret
 ```
 
-On the same players and gameweeks, FPL Review is slightly ahead for the next gameweek and the two are close to level from four gameweeks ahead. Regular starters, RMSE:
+FPL Review is slightly ahead for the next gameweek, and the gap shrinks further ahead. Regular starters, RMSE:
 
 | Gameweeks ahead | 1 | 2 | 3 | 4 | 5 | 6 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Model | 3.10 | 3.03 | 3.00 | 2.99 | 2.98 | 2.99 |
-| FPL Review | 3.06 | 3.00 | 2.98 | 2.98 | 2.98 | 2.98 |
+| Model | 3.13 | 3.05 | 3.02 | 3.02 | 3.02 | 3.02 |
+| FPL Review | 3.08 | 3.01 | 2.99 | 3.00 | 3.01 | 3.01 |
 
-- The average of the two is at least as good as either alone for the next gameweek.
+- For the next gameweek the model's RMSE is 1.6% higher (95% interval 1.0% to 2.2%). Five and six gameweeks ahead the two cannot be told apart.
+- Players who did not play are 10% of these predictions and 46% of the gap in squared error. Among those who played 60 minutes or more the model is still 1.2% behind.
+- File dates prove that only 7 of the 52 gameweeks were saved before the deadline. On those the gap is 0.2% and not distinguishable from zero, on the others it is 1.8%.
 - Further ahead, only matches already scheduled at the time count. The backtest knows the final fixture list and FPL Review did not, which would otherwise flatter the model.
-- File dates prove that 17 of the 113 gameweeks were saved before the deadline. The others look the same but cannot be proven.
 - Model settings were chosen on 2022-23 and 2023-24, so 2022-23 is not fully unseen.
 - The predictions themselves are not committed. The scores are in `data/predictions/players/fpl_review/`.
 

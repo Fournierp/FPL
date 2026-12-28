@@ -1,8 +1,9 @@
 """Compare the points model with FPL Review's past predictions.
 
-Reads the predictions saved by the FPL-Scraper-secret repository (2020-21 to
-2022-23), predicts the same gameweeks with the points model, refitted on
-earlier matches only, and scores both on the same players and gameweeks.
+Reads the Massive Data predictions (fplreview_mp.csv files) saved by the
+FPL-Scraper-secret repository, from 2021-22 GW24 to 2022-23 GW38. Predicts the
+same gameweeks with the points model, refitted on earlier matches only, and
+scores both on the same players and gameweeks.
 
 The predictions themselves stay out of git, only the scores are saved.
 
@@ -19,9 +20,7 @@ import features
 from backtest import FORMATION, OUTPUT as BACKTEST, backtest
 
 OUTPUT = 'data/predictions/players/fpl_review'
-SEASONS = ['2020-21', '2021-22', '2022-23']
-# Best file first: Massive Data (paid), its archived copy, then the free one
-VERSIONS = ['mp', 'md', 'fp']
+SEASONS = ['2021-22', '2022-23']
 HORIZONS = range(1, 7)
 METHODS = ['model', 'fpl_review', 'blend', 'last_5', 'last_10', 'last_20',
            'last_38']
@@ -34,15 +33,14 @@ def load_reviews(path):
         path (str): Folder of the FPL-Scraper-secret repository
 
     Returns:
-        (pd.DataFrame): Predicted points, from the best file per deadline
+        (pd.DataFrame): Predicted points and minutes
     """
     frames = []
     for season in SEASONS:
         for folder in glob.glob(f'{path}/data/{season}/gameweek/*'):
             made = int(os.path.basename(folder))
-            files = [f'{folder}/fplreview_{v}.csv' for v in VERSIONS]
-            file = next((f for f in files if os.path.exists(f)), None)
-            if file is None:
+            file = f'{folder}/fplreview_mp.csv'
+            if not os.path.exists(file):
                 continue
             df = pd.read_csv(file, encoding='utf-8-sig')
             df = df.rename(columns={'ID': 'element', 'id': 'element',
@@ -51,11 +49,14 @@ def load_reviews(path):
             # numbers. There is no telling which is right, so leave them out.
             df = df.drop_duplicates('element', keep=False)
             df = df.set_index('element')
-            points = df.filter(regex=r'^\d+_Pts$')
-            points.columns = [int(c.split('_')[0]) for c in points]
-            long = (
-                points.rename_axis(columns='gw').stack()
-                .rename('fpl_review').reset_index())
+            parts = []
+            for column, name in [('Pts', 'fpl_review'),
+                                 ('xMins', 'review_minutes')]:
+                part = df.filter(regex=rf'^\d+_{column}$')
+                part.columns = [int(c.split('_')[0]) for c in part]
+                parts.append(
+                    part.rename_axis(columns='gw').stack().rename(name))
+            long = pd.concat(parts, axis=1).reset_index()
             frames.append(long.assign(
                 season=season, horizon=long['gw'].astype(int) - made + 1))
     df = pd.concat(frames, ignore_index=True)
