@@ -29,7 +29,15 @@ uv run --locked python modeling/fixtures/dixon_coles.py
 Builds one row per player and gameweek since 2016-17, to train the points model. See [data/player_history](data/player_history/README.md) for the columns and coverage.
 
 ```{bash}
-python3 processing/player_history.py
+uv run --locked python processing/player_history.py
+```
+
+### Player Points
+
+Predicts every player's points for the next six gameweeks. See [modeling/players](modeling/players/README.md) for the method and the results.
+
+```{bash}
+uv run --locked python modeling/players/predict.py
 ```
 
 ## Features
