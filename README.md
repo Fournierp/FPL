@@ -6,17 +6,10 @@ Fantasy Premier League related analytics. In this repository, I conduct data ana
 
 ## Installation
 
-Firstly, ensure that you have pip install. In which case follow these steps using the command line:
+This project uses [uv](https://docs.astral.sh/uv/). [Install uv](https://docs.astral.sh/uv/getting-started/installation/), then install Python 3.8 and the required libraries from the root of the repository:
 
 ```{bash}
-curl https://bootstrap.pypa.io/get-pip.py -o get-pip.py
-python get-pip.py
-```
-
-Then install the required libraries listed in the requirements.txt
-
-```{bash}
-pip install -r requirements.txt
+uv sync --locked
 ```
 
 ## Usage Example
@@ -26,7 +19,7 @@ pip install -r requirements.txt
 **Note:** Prior to running this, add the command line argument with *predict* if you want to see the prediction for next gameweek and *backtest* if you want to save evaluate the model on a whole season.
 
 ```{bash}
-python3 modeling/fixtures/dixon_coles.py
+uv run --locked python modeling/fixtures/dixon_coles.py
 ```
 
 ## Features
