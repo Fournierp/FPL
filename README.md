@@ -16,7 +16,7 @@ uv sync --locked
 
 ### Fixture Predictions
 
-`bayesian.py`, and `monte_carlo.py` which uses it, do not run at the moment. They need `pymc3`, which does not support recent Python versions.
+`monte_carlo.py` simulates the rest of the 2021-22 season with the Bayesian model. It needs two things that are not in this repository: `data/fpl_official/vaastav/data/2021-22/teams.csv`, and match data from before the end of that season, so that there are games left to simulate.
 
 **Note:** Prior to running this, add the command line argument with *predict* if you want to see the prediction for next gameweek and *backtest* if you want to save evaluate the model on a whole season.
 
