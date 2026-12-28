@@ -1,8 +1,3 @@
-"""Simple predictions that the points model has to beat.
-
-Each one predicts the points of a player in one fixture, using only matches
-from before the deadline.
-"""
 import numpy as np
 import pandas as pd
 

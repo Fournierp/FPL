@@ -1,10 +1,3 @@
-"""Predict the points of every player for the next gameweeks.
-
-Reads the players, prices and fixtures of today from the FPL site and writes
-data/predictions/players/<season>/GW<next>.csv.
-
-Usage: python modeling/players/predict.py [--horizon 6]
-"""
 import argparse
 import os
 
@@ -153,7 +146,7 @@ def predict_next(horizon):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser()
     parser.add_argument('--horizon', type=int, default=6,
                         help='gameweeks to predict (tested up to 6)')
     args = parser.parse_args()

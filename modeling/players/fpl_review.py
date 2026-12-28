@@ -1,14 +1,3 @@
-"""Compare the points model with FPL Review's past predictions.
-
-Reads the Massive Data predictions (fplreview_mp.csv files) saved by the
-FPL-Scraper-secret repository, from 2021-22 GW24 to 2022-23 GW38. Predicts the
-same gameweeks with the points model, refitted on earlier matches only, and
-scores both on the same players and gameweeks.
-
-The predictions themselves stay out of git, only the scores are saved.
-
-Usage: python modeling/players/fpl_review.py ../FPL-Scraper-secret
-"""
 import argparse
 import glob
 import os
@@ -136,7 +125,7 @@ def best_eleven(df):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser()
     parser.add_argument('scraper', help='folder of FPL-Scraper-secret')
     args = parser.parse_args()
 

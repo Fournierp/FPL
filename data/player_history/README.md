@@ -11,7 +11,7 @@ Training data for the points model, built by `processing/player_history.py`.
 Rebuild from the repository root. `--update` fetches the latest archive, and `--live` adds this season's finished gameweeks from the FPL site:
 
 ```bash
-python processing/player_history.py --update --live
+uv run --locked python processing/player_history.py --update --live
 ```
 
 The script clones [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) into `data/fpl_official/vaastav/archive`, which git ignores. These files were built from commit `7ca01d38`, plus gameweeks 11 to 16 of 2026-27 from the FPL site.

@@ -1,7 +1,3 @@
-"""Check that players FPL rules out get next to nothing for the next gameweek.
-
-Usage: python modeling/players/test_points_model.py
-"""
 import numpy as np
 
 import features

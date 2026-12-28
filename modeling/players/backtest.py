@@ -1,11 +1,4 @@
-"""Test the points model on past gameweeks, against simple baselines.
-
-The model is refitted during the season and only ever sees gameweeks from
-before the deadline it predicts from. Settings were chosen on 2022-23 and
-2023-24, so the seasons tested here played no part in them.
-
-Usage: python modeling/players/backtest.py [--seasons 2024-25 2025-26 2026-27]
-"""
+"""Settings were chosen on 2022-23 and 2023-24, so test on other seasons."""
 import argparse
 import os
 
@@ -136,7 +129,7 @@ def improvement(predictions, baseline, group, draws=2000, seed=0):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser()
     parser.add_argument('--seasons', nargs='*', default=SEASONS,
                         help='leave empty to only score saved predictions')
     args = parser.parse_args()

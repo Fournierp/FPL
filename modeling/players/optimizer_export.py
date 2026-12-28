@@ -1,12 +1,3 @@
-"""Write the predictions in the format of the FPL-Optimization app.
-
-Predicts the next gameweeks, adds what each player of your squad sells for,
-and writes enriched_expected_points_GW<next>.csv, which the app reads from its
-data/projections folder.
-
-Usage: python modeling/players/optimizer_export.py [--team-id 123456]
-           [--optimizer ../FPL-Optimization] [--horizon 6]
-"""
 import argparse
 import json
 from pathlib import Path
@@ -126,7 +117,7 @@ def to_optimizer(predictions, players, squad):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser()
     parser.add_argument('--team-id', type=int,
                         help='FPL team id (default: team-id in info.json)')
     parser.add_argument('--optimizer', type=Path,

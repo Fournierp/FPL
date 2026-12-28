@@ -1,7 +1,3 @@
-"""Check the file written for the FPL-Optimization app.
-
-Usage: python modeling/players/test_optimizer_export.py
-"""
 import pandas as pd
 
 from optimizer_export import selling_price, squad_prices, to_optimizer

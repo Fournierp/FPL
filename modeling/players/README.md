@@ -2,13 +2,15 @@
 
 Predicts the FPL points of every player for the next one to six gameweeks, from [data/player_history](../../data/player_history/README.md).
 
+Run the commands below from the root of the repository, with `uv run --locked` in front of `python`.
+
 ```bash
 python modeling/players/predict.py        # next six gameweeks, needs the FPL site
 python modeling/players/optimizer_export.py  # the same, for the FPL-Optimization app
 python modeling/players/backtest.py       # test on past seasons, about 10 minutes
 python modeling/players/test_features.py  # check that nothing leaks from the future
 python modeling/players/test_points_model.py  # check that ruled-out players get next to nothing
-python modeling/players/test_optimizer_export.py
+python modeling/players/test_optimizer_export.py  # check the prices, names and columns the app reads
 ```
 
 Update the history first with `python processing/player_history.py --live`. `predict.py` warns when finished gameweeks are missing.
@@ -45,6 +47,16 @@ Expected points are the sum over the three cases of step 1. All parts are gradie
 The features are recent minutes, rates per 90 (points, expected goals and assists, bonus, defensive actions...) over three time spans, price, ownership, injury status, and expected goals for both teams. Those come from attack and defence ratings refitted on past scores before each gameweek (`features.team_ratings`). They are Poisson ratings like the ones in `modeling/fixtures/dixon_coles.py`, which itself reads FiveThirtyEight files.
 
 FPL's own forecast is not used, neither as a feature nor as a baseline.
+
+[docs/points-model](../../docs/points-model/README.md) explains the model, its features and its training matches. Open its `index.html` in a browser for an example to play with.
+
+[docs/fpl-review](../../docs/fpl-review/README.md) compares the model with FPL Review's past predictions, in scores only. To compute them again, with a copy of the FPL-Scraper-secret repository, which holds those predictions:
+
+```bash
+python modeling/players/fpl_review.py ../FPL-Scraper-secret
+```
+
+The scores go to `data/predictions/players/fpl_review/`. The predictions themselves are not committed.
 
 ## Results
 
@@ -93,28 +105,6 @@ Six gameweeks ahead:
 Taking expected goals from FotMob instead of FPL left the error in these three seasons unchanged (0.01%). In 2022-23, where FPL has none before gameweek 16, the error on regulars fell by 0.13% (95% interval 0.04% to 0.22%).
 
 The full tables are in `data/predictions/players/backtest/`: `metrics.csv` (by season, horizon, position and method), `improvement.csv` and `best_eleven.csv`.
-
-## Against FPL Review
-
-`fpl_review.py` scores the model against FPL Review's past Massive Data predictions, the `fplreview_mp.csv` files in the FPL-Scraper-secret repository, from 2021-22 GW24 to 2022-23 GW38. Those are earlier seasons than the test above, so the model is refitted on the matches before them.
-
-```bash
-python modeling/players/fpl_review.py ../FPL-Scraper-secret
-```
-
-FPL Review is slightly ahead for the next gameweek, and the gap shrinks further ahead. Regular starters, RMSE:
-
-| Gameweeks ahead | 1 | 2 | 3 | 4 | 5 | 6 |
-| --- | --- | --- | --- | --- | --- | --- |
-| Model | 3.12 | 3.04 | 3.01 | 3.01 | 3.02 | 3.02 |
-| FPL Review | 3.08 | 3.01 | 2.99 | 3.00 | 3.01 | 3.01 |
-
-- For the next gameweek the model's RMSE is 1.3% higher (95% interval 0.7% to 1.8%). Five and six gameweeks ahead the two cannot be told apart.
-- Before the switch to FotMob, players who did not play were 10% of these predictions and 40% of the gap in squared error. Among those who played 60 minutes or more the model was still 1.1% behind.
-- File dates prove that only 7 of the 52 gameweeks were saved before the deadline. Before the switch to FotMob there was no gap on those, and 1.6% on the others.
-- Further ahead, only matches already scheduled at the time count. The backtest knows the final fixture list and FPL Review did not, which would otherwise flatter the model.
-- Model settings were chosen on 2022-23 and 2023-24, so 2022-23 is not fully unseen.
-- The predictions themselves are not committed. The scores are in `data/predictions/players/fpl_review/`.
 
 ## Limits
 

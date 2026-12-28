@@ -1,7 +1,3 @@
-"""Check that no feature or baseline sees past the deadline.
-
-Usage: python modeling/players/test_features.py
-"""
 import numpy as np
 import pandas as pd
 
