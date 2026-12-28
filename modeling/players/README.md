@@ -27,6 +27,8 @@ FPL's own forecast is not used, neither as a feature nor as a baseline.
 
 [docs/points-model/index.html](../../docs/points-model/index.html) explains the model visually, with an example to play with, its features and its training matches. Open it in a browser.
 
+[docs/fpl-review/index.html](../../docs/fpl-review/index.html) compares the model with FPL Review's past predictions, in scores only.
+
 ## Results
 
 Settings were chosen on 2022-23 and 2023-24. The model was then tested on the three later seasons, refitted every six gameweeks on earlier matches only.
