@@ -6,7 +6,7 @@ Fantasy Premier League related analytics. In this repository, I conduct data ana
 
 ## Installation
 
-This project uses [uv](https://docs.astral.sh/uv/). [Install uv](https://docs.astral.sh/uv/getting-started/installation/), then install Python 3.8 and the required libraries from the root of the repository:
+This project uses [uv](https://docs.astral.sh/uv/). [Install uv](https://docs.astral.sh/uv/getting-started/installation/), then install Python 3.13 and the required libraries from the root of the repository:
 
 ```{bash}
 uv sync --locked
@@ -15,6 +15,8 @@ uv sync --locked
 ## Usage Example
 
 ### Fixture Predictions
+
+`bayesian.py`, and `monte_carlo.py` which uses it, do not run at the moment. They need `pymc3`, which does not support recent Python versions.
 
 **Note:** Prior to running this, add the command line argument with *predict* if you want to see the prediction for next gameweek and *backtest* if you want to save evaluate the model on a whole season.
 
