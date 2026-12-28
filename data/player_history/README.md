@@ -50,6 +50,7 @@ Columns without a prefix identify the player, club and match. `player_code` stay
 - Read the files with `pd.read_csv(path, low_memory=False)`.
 - A player has no row in a gameweek in which their club did not play.
 - 2022-23 has no gameweek 7: every match was postponed.
+- `post_xg`, `post_xa`, `post_xgc` and `post_starts` are zero for everyone before gameweek 16 of 2022-23, when FPL began publishing them. Treat those zeros as missing.
 - In 2019-20 the archive numbers the last nine gameweeks 39 to 47. They are 30 to 38 here.
 - Defensive contribution points started in 2025-26, so points before and after are not on the same scale. The columns behind them are empty in earlier seasons.
 - Assistant managers (2024-25) are left out.
