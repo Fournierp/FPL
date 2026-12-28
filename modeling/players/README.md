@@ -2,6 +2,8 @@
 
 Predicts the FPL points of every player for the next one to six gameweeks, from [data/player_history](../../data/player_history/README.md).
 
+Run the commands below from the root of the repository, with `uv run --locked` in front of `python`.
+
 ```bash
 python modeling/players/predict.py        # next six gameweeks, needs the FPL site
 python modeling/players/backtest.py       # test on past seasons, about 10 minutes

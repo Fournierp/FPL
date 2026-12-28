@@ -6,27 +6,22 @@ Fantasy Premier League related analytics. In this repository, I conduct data ana
 
 ## Installation
 
-Firstly, ensure that you have pip install. In which case follow these steps using the command line:
+This project uses [uv](https://docs.astral.sh/uv/). [Install uv](https://docs.astral.sh/uv/getting-started/installation/), then install Python 3.13 and the required libraries from the root of the repository:
 
 ```{bash}
-curl https://bootstrap.pypa.io/get-pip.py -o get-pip.py
-python get-pip.py
-```
-
-Then install the required libraries listed in the requirements.txt
-
-```{bash}
-pip install -r requirements.txt
+uv sync --locked
 ```
 
 ## Usage Example
 
 ### Fixture Predictions
 
+`bayesian.py`, and `monte_carlo.py` which uses it, do not run at the moment. They need `pymc3`, which does not support recent Python versions.
+
 **Note:** Prior to running this, add the command line argument with *predict* if you want to see the prediction for next gameweek and *backtest* if you want to save evaluate the model on a whole season.
 
 ```{bash}
-python3 modeling/fixtures/dixon_coles.py
+uv run --locked python modeling/fixtures/dixon_coles.py
 ```
 
 ### Player History
@@ -34,7 +29,7 @@ python3 modeling/fixtures/dixon_coles.py
 Builds one row per player and gameweek since 2016-17, to train the points model. See [data/player_history](data/player_history/README.md) for the columns and coverage.
 
 ```{bash}
-python3 processing/player_history.py
+uv run --locked python processing/player_history.py
 ```
 
 ### Player Points
@@ -42,18 +37,18 @@ python3 processing/player_history.py
 Predicts every player's points for the next six gameweeks. See [modeling/players](modeling/players/README.md) for the method and the results.
 
 ```{bash}
-python3 modeling/players/predict.py
+uv run --locked python modeling/players/predict.py
 ```
 
 ## Features
 
-- Github Actions to scrape:
+- Predictions of match scores
+
+- Scrapers, deprecated and kept for reference only (see [scraping](scraping/README.md)):
   - Daily betting odds
   - FiveThirtyEight SPIs before the games
   - FPL ownership data per gameweek
-  - FPL Review Predictive data (Deprecated)
-
-- Predictions of match scores
+  - FPL Review Predictive data
 
 
 ## Release history
