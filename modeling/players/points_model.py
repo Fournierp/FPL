@@ -1,7 +1,9 @@
 """Expected FPL points per player and fixture.
 
 The prediction is built in three steps:
-    1. Minutes: the chance of no minutes, of 1 to 59 and of 60 or more.
+    1. Minutes: the chance of no minutes, of 1 to 59 and of 60 or more. The
+       next gameweek has a model of its own, because injury news says much
+       more about it than about the gameweeks after.
     2. Points given the minutes, under the rules every season shares.
     3. The chance of earning the defensive contribution points, which only
        exist since 2025-26. Kept apart so that older seasons stay usable.
@@ -19,6 +21,10 @@ from features import (
 
 TRAIN_HORIZONS = (1, 3, 6)
 OLD_DC_WEIGHT = 0.05
+# Highest chance of playing the next gameweek for a player FPL lists at 0%.
+# Regular starters listed so within two days of the deadline did play about 4%
+# of the time.
+RULED_OUT_CHANCE = 0.04
 
 
 class PointsModel:
@@ -33,9 +39,11 @@ class PointsModel:
         self.half_life = half_life
         common = dict(
             early_stopping=False, max_leaf_nodes=15, random_state=seed)
-        self.minutes = HistGradientBoostingClassifier(
-            learning_rate=0.06, max_iter=150, min_samples_leaf=200,
-            l2_regularization=10, **common)
+        self.minutes, self.minutes_next = (
+            HistGradientBoostingClassifier(
+                learning_rate=0.06, max_iter=150, min_samples_leaf=200,
+                l2_regularization=10, **common)
+            for _ in range(2))
         self.points = HistGradientBoostingRegressor(
             learning_rate=0.04, max_iter=120, min_samples_leaf=300,
             l2_regularization=50, **common)
@@ -44,7 +52,7 @@ class PointsModel:
             l2_regularization=50, **common)
 
     def fit(self, train):
-        """ Fit the three parts
+        """ Fit every part
 
         Args:
             train (pd.DataFrame): Output of `features.build`, finished matches
@@ -54,6 +62,10 @@ class PointsModel:
         self.minutes.fit(
             train[MINUTES_FEATURES], train['minutes_class'],
             sample_weight=weight)
+        near = train['horizon'] == 1
+        self.minutes_next.fit(
+            train.loc[near, MINUTES_FEATURES],
+            train.loc[near, 'minutes_class'], sample_weight=weight[near])
 
         played = train['minutes_class'] > 0
         self.points.fit(
@@ -80,7 +92,7 @@ class PointsModel:
         Returns:
             (pd.DataFrame): p_play, p_60 and x_points
         """
-        chances = self.minutes.predict_proba(df[MINUTES_FEATURES])
+        chances = self.predict_minutes(df)
         points = np.zeros(len(df))
         awarded = (
             (df['season'] >= DC_FIRST_SEASON) & (df['position'] != 'GK'))
@@ -96,6 +108,19 @@ class PointsModel:
             'p_play': chances[:, 1] + chances[:, 2],
             'p_60': chances[:, 2],
             'x_points': points}, index=df.index)
+
+    def predict_minutes(self, df):
+        """ Chance of each minutes class, one column per class """
+        chances = self.minutes.predict_proba(df[MINUTES_FEATURES])
+        near = (df['horizon'] == 1).to_numpy()
+        if near.any():
+            chances[near] = self.minutes_next.predict_proba(
+                df.loc[near, MINUTES_FEATURES])
+        out = near & (df['available'] == 0).to_numpy()
+        play = chances[out, 1:].sum(1)
+        chances[out, 1:] *= np.minimum(1, RULED_OUT_CHANCE / play)[:, None]
+        chances[out, 0] = 1 - chances[out, 1:].sum(1)
+        return chances
 
 
 def with_minutes(df, columns):

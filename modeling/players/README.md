@@ -7,6 +7,7 @@ python modeling/players/predict.py        # next six gameweeks, needs the FPL si
 python modeling/players/optimizer_export.py  # the same, for the FPL-Optimization app
 python modeling/players/backtest.py       # test on past seasons, about 10 minutes
 python modeling/players/test_features.py  # check that nothing leaks from the future
+python modeling/players/test_points_model.py  # check that ruled-out players get next to nothing
 python modeling/players/test_optimizer_export.py
 ```
 
@@ -32,11 +33,11 @@ This writes `data/projections/enriched_expected_points_GW<next>.csv` in the app'
 
 ## How it works
 
-1. **Minutes.** The chance that a player gets no minutes, 1 to 59, or 60 or more.
+1. **Minutes.** The chance that a player gets no minutes, 1 to 59, or 60 or more. The next gameweek has its own model, since injury news says much more about it than about later ones. Players FPL lists at 0% get at most a 4% chance of playing it, which is how often such regular starters did play when the news was under two days old.
 2. **Points given the minutes**, under the rules every season shares.
 3. **Defensive contribution points**, predicted apart and added from 2025-26 on, when they began. Older seasons therefore stay usable for steps 1 and 2.
 
-Expected points are the sum over the three cases of step 1. All three parts are gradient boosted trees from scikit-learn. A double gameweek is the sum of its two matches.
+Expected points are the sum over the three cases of step 1. All parts are gradient boosted trees from scikit-learn. A double gameweek is the sum of its two matches.
 
 The features are recent minutes, rates per 90 (points, expected goals and assists, bonus, defensive actions...) over three time spans, price, ownership, injury status, and expected goals for both teams. Those come from attack and defence ratings refitted on past scores before each gameweek (`features.team_ratings`). They are Poisson ratings like the ones in `modeling/fixtures/dixon_coles.py`, which itself reads FiveThirtyEight files.
 
@@ -50,7 +51,7 @@ Typical error in points per player and gameweek (RMSE, lower is better), next ga
 
 | | 2024-25 all | regulars | 2025-26 all | regulars | 2026-27 to GW16 all | regulars |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Model** | 1.89 | 3.01 | 1.91 | 3.07 | 2.07 | 3.12 |
+| **Model** | 1.88 | 3.01 | 1.90 | 3.06 | 2.06 | 3.11 |
 | Average, last 38 matches | 2.06 | 3.16 | 2.10 | 3.28 | 2.30 | 3.35 |
 | Average, last 20 | 2.05 | 3.18 | 2.08 | 3.25 | 2.27 | 3.31 |
 | Average, last 10 | 2.05 | 3.24 | 2.09 | 3.30 | 2.25 | 3.34 |
@@ -68,7 +69,7 @@ Average points per gameweek of the 4-4-2 each method would pick, with no budget 
 
 | | 2024-25 | 2025-26 | 2026-27 to GW16 |
 | --- | --- | --- | --- |
-| **Model** | 60.7 | 56.1 | 52.0 |
+| **Model** | 60.2 | 56.5 | 52.9 |
 | Average, last 38 matches | 51.1 | 43.6 | 46.9 |
 | Average, last 20 | 49.7 | 47.1 | 48.8 |
 | Average, last 10 | 49.3 | 42.2 | 48.6 |
@@ -103,16 +104,16 @@ FPL Review is slightly ahead for the next gameweek, and the gap shrinks further 
 | Model | 3.13 | 3.05 | 3.02 | 3.02 | 3.02 | 3.02 |
 | FPL Review | 3.08 | 3.01 | 2.99 | 3.00 | 3.01 | 3.01 |
 
-- For the next gameweek the model's RMSE is 1.6% higher (95% interval 1.0% to 2.2%). Five and six gameweeks ahead the two cannot be told apart.
-- Players who did not play are 10% of these predictions and 46% of the gap in squared error. Among those who played 60 minutes or more the model is still 1.2% behind.
-- File dates prove that only 7 of the 52 gameweeks were saved before the deadline. On those the gap is 0.2% and not distinguishable from zero, on the others it is 1.8%.
+- For the next gameweek the model's RMSE is 1.4% higher (95% interval 0.8% to 2.0%). Five and six gameweeks ahead the two cannot be told apart.
+- Players who did not play are 10% of these predictions and 40% of the gap in squared error. Among those who played 60 minutes or more the model is still 1.1% behind.
+- File dates prove that only 7 of the 52 gameweeks were saved before the deadline. On those there is no gap, on the others it is 1.6%.
 - Further ahead, only matches already scheduled at the time count. The backtest knows the final fixture list and FPL Review did not, which would otherwise flatter the model.
 - Model settings were chosen on 2022-23 and 2023-24, so 2022-23 is not fully unseen.
 - The predictions themselves are not committed. The scores are in `data/predictions/players/fpl_review/`.
 
 ## Limits
 
-- Single matches are mostly luck. Among regulars the model's rank correlation with actual points is only 0.30 to 0.40, against 0.16 to 0.28 for the averages over 10 to 38 matches.
+- Single matches are mostly luck. Among regulars the model's rank correlation with actual points is only 0.31 to 0.40, against 0.16 to 0.28 for the averages over 10 to 38 matches.
 - Six gameweeks ahead, the model's eleven does no better than the last 38 matches average in 2026-27. That is only 11 gameweeks.
 - Injury status is missing for most of 2025-26 and 2026-27 in the history, so the test there ran largely without it. `predict.py` does have it.
 - Fixtures several gameweeks ahead use the final schedule. Postponements and double gameweeks were not all known at the time. This holds for the baselines too.
