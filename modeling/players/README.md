@@ -14,6 +14,8 @@ Update the history first with `python processing/player_history.py --live`. `pre
 
 ## How it works
 
+[docs/points-model/index.html](../../docs/points-model/index.html) explains the model visually, with an example to play with, its features and its training matches. Open it in a browser.
+
 1. **Minutes.** The chance that a player gets no minutes, 1 to 59, or 60 or more.
 2. **Points given the minutes**, under the rules every season shares.
 3. **Defensive contribution points**, predicted apart and added from 2025-26 on, when they began. Older seasons therefore stay usable for steps 1 and 2.
