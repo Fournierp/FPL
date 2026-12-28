@@ -14,16 +14,6 @@ uv sync --locked
 
 ## Usage Example
 
-### Fixture Predictions
-
-`monte_carlo.py` simulates the rest of the 2021-22 season with the Bayesian model. It needs two things that are not in this repository: `data/fpl_official/vaastav/data/2021-22/teams.csv`, and match data from before the end of that season, so that there are games left to simulate.
-
-**Note:** Prior to running this, add the command line argument with *predict* if you want to see the prediction for next gameweek and *backtest* if you want to save evaluate the model on a whole season.
-
-```{bash}
-uv run --locked python modeling/fixtures/dixon_coles.py
-```
-
 ### FotMob Expected Goals
 
 Saves every finished Premier League match from [FotMob](https://www.fotmob.com/), with player stats and shots, then writes one row per player and match to `data/fotmob/<year>.csv.gz`. The year is the one in which the season starts. Seasons before 2020-21 have no expected goals.
@@ -36,6 +26,16 @@ uv run --locked python scraping/fotmob.py 2024 2025
 - `player_code` is FPL's own player code, so the rows join to FPL data by player and match date.
 - It reads one page every two seconds, about 15 minutes per season, and stops if FotMob refuses a request.
 - Check FotMob's [terms](https://www.fotmob.com/tos.txt) before running it. Git ignores the data.
+
+### Fixture Predictions
+
+`monte_carlo.py` simulates the rest of the 2021-22 season with the Bayesian model. It needs two things that are not in this repository: `data/fpl_official/vaastav/data/2021-22/teams.csv`, and match data from before the end of that season, so that there are games left to simulate.
+
+**Note:** Prior to running this, add the command line argument with *predict* if you want to see the prediction for next gameweek and *backtest* if you want to save evaluate the model on a whole season.
+
+```{bash}
+uv run --locked python modeling/fixtures/dixon_coles.py
+```
 
 ## Features
 
