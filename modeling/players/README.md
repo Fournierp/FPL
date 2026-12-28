@@ -6,14 +6,35 @@ Run the commands below from the root of the repository, with `uv run --locked` i
 
 ```bash
 python modeling/players/predict.py        # next six gameweeks, needs the FPL site
+python modeling/players/optimizer_export.py  # the same, for the FPL-Optimization app
 python modeling/players/backtest.py       # test on past seasons, about 10 minutes
 python modeling/players/test_features.py  # check that nothing leaks from the future
 python modeling/players/test_points_model.py  # check that ruled-out players get next to nothing
+python modeling/players/test_optimizer_export.py  # check the prices, names and columns the app reads
 ```
 
 Update the history first with `python processing/player_history.py --live`. `predict.py` warns when finished gameweeks are missing.
 
 Expected goals and assists come from FotMob for every match since 2020-21, read from `data/fotmob/<year>.csv.gz`. Git ignores those files, so collect them with `scraping/fotmob.py` (see the main README): all seasons from 2020 once, then the current one after each gameweek. Where a match is missing the model uses FPL's own numbers, which are nearly the same, then Understat, FBref, and FPL's threat and creativity.
+
+## Feeding the team optimizer
+
+Before each deadline, once the last gameweek is finished:
+
+```bash
+python processing/player_history.py --live
+python scraping/fotmob.py
+python modeling/players/optimizer_export.py --team-id 123456 --optimizer ../FPL-Optimization
+```
+
+This writes `data/projections/enriched_expected_points_GW<next>.csv` in the app's folder, replacing any file already there for that gameweek. Without `--optimizer` it goes to `data/predictions/optimizer/`. Without `--team-id` it uses `team-id` in `info.json`.
+
+- The FPL team id changes every season. Use the same one in the app's sidebar. The script prints the team's name and squad to check.
+- `purchase_price` is today's price for everyone, because that is what the app pays when it buys.
+- `selling_price` is today's price, except for your squad: what you paid plus half of the profit, rounded down. What you paid comes from your transfers on the FPL site, leaving out free hits, or the price at the start of the season for players you never transferred in. This assumes the team was entered before GW1.
+- `xMins` is the expected minutes per match: the chances of a short and of a long appearance, times the usual minutes in each case.
+- Players who share a name get their club added, such as `Palmer (CHE)`.
+- `<gw>_Pts` and `<gw>_xMins` repeat the values by gameweek, which the app's free hit plans read.
 
 ## How it works
 
@@ -29,7 +50,13 @@ FPL's own forecast is not used, neither as a feature nor as a baseline.
 
 [docs/points-model](../../docs/points-model/README.md) explains the model, its features and its training matches. Open its `index.html` in a browser for an example to play with.
 
-[docs/fpl-review](../../docs/fpl-review/README.md) compares the model with FPL Review's past predictions, in scores only.
+[docs/fpl-review](../../docs/fpl-review/README.md) compares the model with FPL Review's past predictions, in scores only. To compute them again, with a copy of the FPL-Scraper-secret repository, which holds those predictions:
+
+```bash
+python modeling/players/fpl_review.py ../FPL-Scraper-secret
+```
+
+The scores go to `data/predictions/players/fpl_review/`. The predictions themselves are not committed.
 
 ## Results
 

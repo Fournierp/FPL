@@ -53,6 +53,12 @@ Predicts every player's points for the next six gameweeks. See [modeling/players
 uv run --locked python modeling/players/predict.py
 ```
 
+To write them for the FPL-Optimization app, with the selling prices of your squad:
+
+```{bash}
+uv run --locked python modeling/players/optimizer_export.py --team-id 123456 --optimizer ../FPL-Optimization
+```
+
 ## Features
 
 - Predictions of match scores
