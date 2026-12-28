@@ -129,6 +129,7 @@ dmypy.json
 .pyre/
 
 .vscode/*
+data/fotmob/
 data/fpl_official/20-21/season/*
 data/fpl_official/vaastav
 data/fpl_review/

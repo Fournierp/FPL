@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 HISTORY = 'data/player_history'
+FOTMOB = 'data/fotmob'
 POSITIONS = ['GK', 'DEF', 'MID', 'FWD']
 GWS = 38
 HALF_LIVES = [2, 6, 20]  # Gameweeks
@@ -33,17 +34,35 @@ IDS = ['season', 'gw', 'fixture', 'player_code', 'element', 'name',
        'opponent_code', 'was_home', 'kickoff_time']
 
 
-def load_fixtures(path=HISTORY):
+def load_fixtures(path=HISTORY, fotmob=FOTMOB):
     """ Load one row per player and fixture, with the training targets
 
     Returns:
         (pd.DataFrame): Player history. `t` counts gameweeks across seasons.
     """
+    return prepare(read_fixtures(path, fotmob))
+
+
+def read_fixtures(path=HISTORY, fotmob=FOTMOB):
+    """ Read the player history, with FotMob's expected goals and assists """
     df = pd.concat(
         [pd.read_csv(f, low_memory=False)
          for f in sorted(glob.glob(os.path.join(path, 'fixtures', '*.gz')))],
         ignore_index=True)
-    return prepare(df)
+    files = sorted(glob.glob(os.path.join(fotmob, '*.csv.gz')))
+    if not files:
+        print(f'Warning: no FotMob data in {fotmob}. Expected goals come from '
+              'the other sources.')
+        return df.assign(post_fotmob_xg=np.nan, post_fotmob_xa=np.nan)
+    stats = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    # A player never has two matches on one day
+    stats['day'] = stats['kickoff_time'].str[:10]
+    df['day'] = df['kickoff_time'].str[:10]
+    return df.merge(
+        stats[['player_code', 'day', 'xg', 'xa']].rename(columns={
+            'xg': 'post_fotmob_xg', 'xa': 'post_fotmob_xa'}),
+        on=['player_code', 'day'], how='left', validate='one_to_one'
+        ).drop(columns='day')
 
 
 def prepare(df):
@@ -73,8 +92,13 @@ def prepare(df):
     # One expected goals column from whichever source covers the match, and
     # FPL's own threat and creativity, rescaled, where none does.
     for stat, fpl in [('xg', 'threat'), ('xa', 'creativity')]:
+        # FPL shows zero for everyone before 2022-23 GW16, when it began
+        # publishing expected goals
+        published = (
+            df.groupby(['season', 'gw'])[f'post_{stat}'].transform('max') > 0)
         merged = (
-            df[f'post_{stat}']
+            df[f'post_fotmob_{stat}']
+            .fillna(df[f'post_{stat}'].where(published))
             .fillna(df[f'post_understat_{stat}'])
             .fillna(df[f'post_fbref_{stat}']))
         known = merged.notna() & (df['season'] < '2022-23')

@@ -21,6 +21,19 @@ pip install -r requirements.txt
 
 ## Usage Example
 
+### FotMob Expected Goals
+
+Saves every finished Premier League match from [FotMob](https://www.fotmob.com/), with player stats and shots, then writes one row per player and match to `data/fotmob/<year>.csv.gz`. The year is the one in which the season starts. Seasons before 2020-21 have no expected goals.
+
+```{bash}
+python3 scraping/fotmob.py 2024 2025
+```
+
+- With no year, it collects the current season. Matches already saved are not requested again.
+- `player_code` is FPL's own player code, so the rows join to FPL data by player and match date.
+- It reads one page every two seconds, about 15 minutes per season, and stops if FotMob refuses a request.
+- Check FotMob's [terms](https://www.fotmob.com/tos.txt) before running it. Git ignores the data.
+
 ### Fixture Predictions
 
 **Note:** Prior to running this, add the command line argument with *predict* if you want to see the prediction for next gameweek and *backtest* if you want to save evaluate the model on a whole season.
@@ -85,6 +98,8 @@ python3 modeling/players/optimizer_export.py --team-id 123456 --optimizer ../FPL
 [FBref](https://fbref.com/en/) - Football Stats and History Statistics, scores and history
 
 [FiveThirtyEight](https://projects.fivethirtyeight.com/soccer-predictions/premier-league/) - Forecasts and Soccer Power Index (SPI) ratings
+
+[FotMob](https://www.fotmob.com/) - Expected goals and assists per match
 
 [FPL Review](https://fplreview.com/) - FPL Predictions
 
