@@ -88,6 +88,27 @@ Six gameweeks ahead:
 
 The full tables are in `data/predictions/players/backtest/`: `metrics.csv` (by season, horizon, position and method), `improvement.csv` and `best_eleven.csv`.
 
+## Against FPL Review
+
+`fpl_review.py` scores the model against FPL Review's past predictions, saved in the FPL-Scraper-secret repository for 2020-21 to 2022-23. Those are earlier seasons than the test above, so the model is refitted on the matches before them.
+
+```bash
+python modeling/players/fpl_review.py ../FPL-Scraper-secret
+```
+
+On the same players and gameweeks, FPL Review is slightly ahead for the next gameweek and the two are close to level from four gameweeks ahead. Regular starters, RMSE:
+
+| Gameweeks ahead | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Model | 3.10 | 3.03 | 3.00 | 2.99 | 2.98 | 2.99 |
+| FPL Review | 3.06 | 3.00 | 2.98 | 2.98 | 2.98 | 2.98 |
+
+- The average of the two is at least as good as either alone for the next gameweek.
+- Further ahead, only matches already scheduled at the time count. The backtest knows the final fixture list and FPL Review did not, which would otherwise flatter the model.
+- File dates prove that 17 of the 113 gameweeks were saved before the deadline. The others look the same but cannot be proven.
+- Model settings were chosen on 2022-23 and 2023-24, so 2022-23 is not fully unseen.
+- The predictions themselves are not committed. The scores are in `data/predictions/players/fpl_review/`.
+
 ## Limits
 
 - Single matches are mostly luck. Among regulars the model's rank correlation with actual points is only 0.30 to 0.40, against 0.16 to 0.28 for the averages over 10 to 38 matches.
