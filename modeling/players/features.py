@@ -13,6 +13,9 @@ HALF_LIVES = [2, 6, 20]  # Gameweeks
 # Minutes of average play mixed into each per 90 rate, so that a player with
 # little history starts from the average of their position.
 PRIOR_MINUTES = 270
+# Team ratings learn from a mix of goals and expected goals, which say more
+# about the next match than goals alone. Chosen on 2020-21 to 2023-24.
+GOALS_SHARE = 0.3
 
 # Defensive actions needed for the 2 defensive contribution points
 DC_THRESHOLD = {'DEF': 10, 'MID': 12, 'FWD': 12}
@@ -22,6 +25,7 @@ DC_FIRST_SEASON = '2025-26'
 STATS = [
     'core_points', 'xg', 'xa', 'goals', 'assists', 'bps', 'bonus', 'ict',
     'saves', 'yellow', 'dc_actions']
+RIVAL_FEATURES = ['share_rank', 'squad_size', 'rivals_fit', 'rivals_out']
 IDS = ['season', 'gw', 'fixture', 'player_code', 'element', 'name',
        'web_name', 'position', 'team', 'team_code', 'opponent',
        'opponent_code', 'was_home', 'kickoff_time']
@@ -99,6 +103,7 @@ def prepare(df):
             scale = merged[known].sum() / df.loc[known, f'post_{fpl}'].sum()
             merged = merged.fillna(df[f'post_{fpl}'] * scale)
         df[stat] = merged
+        df[f'match_{stat}'] = merged
 
     for stat, column in {
             'goals': 'goals', 'assists': 'assists', 'bps': 'bps',
@@ -204,44 +209,58 @@ def _position_average(gws, stat):
         .merge(rate.reset_index(), on=['position', 't'], how='left')['rate'])
 
 
-def deadline_features(df):
-    """ What FPL showed about each player at each deadline """
+def deadline_features(df, states):
+    """ What FPL showed about each player and their rivals at each deadline
+
+    Price, ownership and transfers are left out on purpose. Transfer counts
+    run up to the deadline itself, so they hold news from the last hours that
+    a prediction made earlier cannot have. Price adds nothing measurable.
+
+    Args:
+        df (pd.DataFrame): Output of `prepare`
+        states (pd.DataFrame): Output of `player_states`
+
+    Returns:
+        (pd.DataFrame): One row per player and gameweek
+    """
     pre = (
         df.sort_values('kickoff_time')
         .drop_duplicates(['player_code', 't'])
-        [['player_code', 't', 'season', 'team_code', 'position', 'pre_price',
-          'pre_selected', 'pre_transfers_in', 'pre_transfers_out',
-          'pre_status', 'pre_chance_of_playing', 'pre_penalties_order']]
+        [['player_code', 't', 'team_code', 'position', 'pre_status',
+          'pre_chance_of_playing', 'pre_penalties_order']]
         .copy())
-    by_gw = pre.groupby('t')
-    # Selections add up to 15 per manager
-    managers = by_gw['pre_selected'].transform('sum') / 15
-    pre['owned'] = pre['pre_selected'] / managers
-    pre['net_transfers'] = (
-        (pre['pre_transfers_in'] - pre['pre_transfers_out']) / managers)
     known = pre['pre_status'].notna()
     pre['available'] = (
         pre['pre_chance_of_playing']
         .fillna(pre['pre_status'].map({'a': 100}).fillna(0))
         .where(known))
     pre['penalty_taker'] = pre['pre_penalties_order'].fillna(9).where(known)
-    # Standing among the club's players in the same position
-    group = pre.groupby(['t', 'team_code', 'position'])
-    pre['price_rank'] = group['pre_price'].rank(ascending=False)
-    pre['owned_rank'] = group['pre_selected'].rank(ascending=False)
-    pre['price_vs_position'] = (
-        pre['pre_price'] -
-        pre.groupby(['t', 'position'])['pre_price'].transform('median'))
-    return pre[[
-        'player_code', 't', 'pre_price', 'owned', 'net_transfers',
-        'available', 'penalty_taker', 'price_rank', 'owned_rank',
-        'price_vs_position']]
+
+    # Recent minutes of the other players of the club in the same position:
+    # those who can play, and those who are missing
+    shares = ['minutes_share_6', 'minutes_share_20']
+    pre = pd.merge_asof(
+        pre.sort_values('t'),
+        states[['player_code', 't', 'state_team'] + shares].sort_values('t'),
+        on='t', by='player_code', allow_exact_matches=False)
+    here = pre['state_team'] == pre['team_code']
+    recent, usual = (pre[c].where(here, 0).fillna(0) for c in shares)
+    fit = (pre['available'] / 100).fillna(1)
+    group = [pre['t'], pre['team_code'], pre['position']]
+    pre['share_rank'] = recent.groupby(group).rank(ascending=False)
+    pre['squad_size'] = recent.groupby(group).transform('size')
+    for name, minutes in [('rivals_fit', recent * fit),
+                          ('rivals_out', usual * (1 - fit))]:
+        pre[name] = minutes.groupby(group).transform('sum') - minutes
+    return pre[['player_code', 't', 'available', 'penalty_taker'] +
+               RIVAL_FEATURES]
 
 
-def team_ratings(df, half_life=250, ridge=12.0):
+def team_ratings(df, half_life=150, ridge=5.0):
     """ Rate attack and defence of every club before every gameweek
 
-    Goals are Poisson with a time weighted attack, defence and home effect.
+    Goals, mixed with expected goals, are Poisson with a time weighted
+    attack, defence and home effect.
     Clubs with no match in the previous season start from the average of
     promoted clubs, not from the league average.
 
@@ -256,8 +275,11 @@ def team_ratings(df, half_life=250, ridge=12.0):
     games = (
         df.dropna(subset=['post_team_goals', 'post_opponent_goals'])
         .drop_duplicates(['season', 'fixture', 'team_code'])
-        [['season', 't', 'kickoff_time', 'team_code', 'opponent_code',
-          'was_home', 'post_team_goals']])
+        [['season', 'fixture', 't', 'kickoff_time', 'team_code',
+          'opponent_code', 'was_home', 'post_team_goals']]
+        .merge(df.groupby(['season', 'fixture', 'team_code'])['xg'].sum()
+               .rename('xg').reset_index(), how='left',
+               on=['season', 'fixture', 'team_code']))
     seasons = sorted(df['season'].unique())
     clubs = {s: set(df.loc[df['season'] == s, 'team_code']) for s in seasons}
     codes = np.sort(df['team_code'].unique())
@@ -274,6 +296,12 @@ def team_ratings(df, half_life=250, ridge=12.0):
             previous >= 0 and c in clubs[season]
             and c not in clubs[seasons[previous]] for c in codes])
         if len(past):
+            # Expected goals leave out own goals, so bring them to the level
+            # of goals in the matches so far
+            goals = past['post_team_goals']
+            xg = past['xg'] * goals.sum() / past['xg'].sum()
+            past = past.assign(
+                target=GOALS_SHARE * goals + (1 - GOALS_SHARE) * xg)
             theta = _fit_poisson(past, start, index, promoted, half_life,
                                  ridge, theta)
         attack = theta[:n] + theta[-2] * promoted
@@ -302,7 +330,7 @@ def _fit_poisson(games, now, index, promoted, half_life, ridge, theta):
     x[:, 2 * n + 1] = games['was_home'].astype(float)
     x[:, 2 * n + 2] = promoted[team]
     x[:, 2 * n + 3] = promoted[opponent]
-    y = games['post_team_goals'].to_numpy(float)
+    y = games['target'].to_numpy(float)
     penalty = np.full(2 * n + 4, ridge)
     penalty[2 * n:2 * n + 2] = 1e-6
     prior = np.zeros(2 * n + 4)
@@ -345,14 +373,18 @@ def build(targets, states, deadlines, ratings, horizons=(1,)):
         df = _latest(df, deadlines, before=False)
         for side, prefix in [('team_code', 'team'),
                              ('opponent_code', 'opponent')]:
-            df = df.merge(
+            # A gameweek without any match (2022-23 GW7) has no ratings, and
+            # those of the next one use the same matches
+            df = pd.merge_asof(
+                df.sort_values('asof'),
                 ratings.rename(columns={
                     't': 'asof', 'team_code': side,
                     'attack': f'{prefix}_attack',
                     'defence': f'{prefix}_defence'})
                 [['asof', side, f'{prefix}_attack', f'{prefix}_defence'] +
-                 (['intercept', 'home_adv'] if prefix == 'team' else [])],
-                on=['asof', side], how='left')
+                 (['intercept', 'home_adv'] if prefix == 'team' else [])]
+                .sort_values('asof'),
+                on='asof', by=side, direction='forward')
         frames.append(df)
     df = pd.concat(frames, ignore_index=True)
 
@@ -364,7 +396,8 @@ def build(targets, states, deadlines, ratings, horizons=(1,)):
     df['opponent_xg'] = np.exp(
         df['intercept'] + df['home_adv'] * (1 - home) +
         df['opponent_attack'] + df['team_defence'])
-    df['clean_sheet_p'] = np.exp(-df['opponent_xg'])
+
+    df['saves_x_opponent'] = df['saves_90_20'] * df['opponent_xg']
 
     df['gws_since_played'] = (df['asof'] - df['last_played_t']).clip(upper=60)
     df['new_club'] = (df['state_team'] != df['team_code']).astype(float)
@@ -390,18 +423,30 @@ STATE_FEATURES = (
     [f'{name}_{hl}' for hl in HALF_LIVES
      for name in ['minutes_share', 'play_rate', 'hour_rate']] +
     ['n_gws', 'gws_since_played', 'new_club', 'new_season'])
-DEADLINE_FEATURES = [
-    'pre_price', 'owned', 'net_transfers', 'available', 'price_rank',
-    'owned_rank', 'price_vs_position']
 FIXTURE_FEATURES = ['home', 'team_xg', 'opponent_xg', 'n_fixtures']
 MINUTES_FEATURES = (
-    ['position_id', 'gw', 'horizon'] + STATE_FEATURES + DEADLINE_FEATURES +
-    FIXTURE_FEATURES)
-POINTS_FEATURES = (
-    ['position_id', 'pre_price', 'price_vs_position', 'owned',
-     'penalty_taker', 'clean_sheet_p', 'horizon'] + FIXTURE_FEATURES +
-    [f'minutes_share_{hl}' for hl in HALF_LIVES] +
-    [f'{stat}_90_{hl}' for stat in STATS for hl in HALF_LIVES[1:]])
+    ['position_id', 'gw', 'horizon', 'available'] + STATE_FEATURES +
+    RIVAL_FEATURES + FIXTURE_FEATURES)
+MATCH_FEATURES = ['position_id', 'home', 'team_xg', 'opponent_xg']
+MINUTES_SHARES = [f'minutes_share_{hl}' for hl in HALF_LIVES]
+
+
+def _rates(*stats):
+    return [f'{stat}_90_{hl}' for stat in stats for hl in HALF_LIVES[1:]]
+
+
+ATTACK_FEATURES = (
+    MATCH_FEATURES + MINUTES_SHARES + ['penalty_taker'] +
+    _rates('xg', 'xa', 'goals', 'assists', 'ict', 'bps', 'core_points',
+           'bonus'))
+SAVES_FEATURES = ['opponent_xg', 'saves_x_opponent']
+# Bonus points and cards per minute differ between substitutes and starters
+BONUS_FEATURES = (
+    MATCH_FEATURES + ['minutes_class'] + MINUTES_SHARES +
+    _rates('bonus', 'bps', 'xg', 'xa', 'ict', 'saves', 'core_points'))
+CARD_FEATURES = (
+    MATCH_FEATURES + ['minutes_class'] + MINUTES_SHARES +
+    _rates('yellow', 'dc_actions'))
 DC_FEATURES = (
-    ['position_id', 'pre_price', 'home', 'team_xg', 'opponent_xg'] +
+    MATCH_FEATURES + ['minutes_class'] +
     [f'dc_actions_90_{hl}' for hl in HALF_LIVES])

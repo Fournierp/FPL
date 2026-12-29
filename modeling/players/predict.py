@@ -1,11 +1,12 @@
 import argparse
 import os
 
+import numpy as np
 import pandas as pd
 import requests
 
 import features
-from points_model import TRAIN_HORIZONS, PointsModel, per_gameweek
+from points_model import EVENTS, TRAIN_HORIZONS, PointsModel, per_gameweek
 
 API = 'https://fantasy.premierleague.com/api'
 OUTPUT = 'data/predictions/players'
@@ -60,12 +61,7 @@ def upcoming(static, fixtures, season, next_gw, horizon):
         'name': players['first_name'] + ' ' + players['second_name'],
         'web_name': players['web_name'],
         'position': players['element_type'].map(POSITIONS),
-        'team_id': players['team'], 'pre_price': players['now_cost'] / 10,
-        'pre_selected': (
-            players['selected_by_percent'].astype(float) / 100 *
-            static['total_players']),
-        'pre_transfers_in': players['transfers_in_event'],
-        'pre_transfers_out': players['transfers_out_event'],
+        'team_id': players['team'],
         'pre_status': players['status'],
         'pre_chance_of_playing': pd.to_numeric(
             players['chance_of_playing_next_round']),
@@ -81,13 +77,14 @@ def predict(history, rows):
         rows (pd.DataFrame): Output of `upcoming`
 
     Returns:
-        (pd.DataFrame): One row per player and gameweek. x_points is the sum
-            over the gameweek's matches, x_minutes the minutes per match
+        (pd.DataFrame): One row per player and gameweek. x_points and the
+            expected events are sums over the gameweek's matches, x_minutes
+            is per match, and the chances are of at least one such match
     """
     rows = features.prepare(rows.reindex(columns=history.columns))
     everything = pd.concat([history, rows], ignore_index=True)
     states = features.player_states(history)
-    deadlines = features.deadline_features(everything)
+    deadlines = features.deadline_features(everything, states)
     ratings = features.team_ratings(everything)
     tables = (states, deadlines, ratings)
 
@@ -100,22 +97,13 @@ def predict(history, rows):
     test = test[test['asof'] == first]
 
     test = test.join(PointsModel().fit(train).predict(test))
-    test['x_minutes'] = expected_minutes(train, test)
     test['matches'] = 1
-    table = per_gameweek(test, columns=('x_points', 'x_minutes', 'matches'))
+    chances = [c for c in EVENTS if c.startswith('p_')]
+    test[chances] = np.log1p(-test[chances])
+    table = per_gameweek(test, columns=['x_points', 'matches'] + EVENTS)
+    table[chances] = 1 - np.exp(table[chances])
     table['x_minutes'] /= table['matches']
     return table
-
-
-def expected_minutes(train, test):
-    """ Minutes per match: the chances of 1 to 59 and of 60 or more, times
-    the average minutes of players of that position in each case """
-    typical = (
-        train.groupby(['position', 'minutes_class'])['post_minutes'].mean())
-    short, full = (
-        test['position'].map(typical.xs(c, level='minutes_class'))
-        for c in (1, 2))
-    return (test['p_play'] - test['p_60']) * short + test['p_60'] * full
 
 
 def predict_next(horizon):
@@ -167,6 +155,14 @@ def main():
     os.makedirs(f'{OUTPUT}/{season}', exist_ok=True)
     path = f'{OUTPUT}/{season}/GW{next_gw}.csv'
     table.to_csv(path, index=False)
+    events = predictions[names + ['gw', 'x_points'] + EVENTS]
+    events.sort_values(['gw', 'x_points'], ascending=[True, False]).round(
+        3).to_csv(f'{OUTPUT}/{season}/GW{next_gw}_events.csv', index=False)
+    clubs = predictions.drop_duplicates(['team', 'gw']).pivot(
+        index='team', columns='gw', values='p_team_clean_sheet')
+    clubs.columns = [f'GW{gw}' for gw in clubs.columns]
+    clubs.fillna(0).sort_values(f'GW{next_gw}', ascending=False).round(
+        3).to_csv(f'{OUTPUT}/{season}/GW{next_gw}_clean_sheets.csv')
     print(table.head(20).to_string(index=False))
     print(f'Saved {len(table)} players to {path}')
 

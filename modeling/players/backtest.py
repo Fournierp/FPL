@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 import features
-from baselines import NAMES, add_baselines
+from baselines import NAMES, add_baselines, last_average
 from points_model import TRAIN_HORIZONS, PointsModel, per_gameweek
 
 OUTPUT = 'data/predictions/players/backtest'
@@ -16,6 +16,15 @@ HORIZONS = (1, 2, 3, 4, 5, 6)
 REFIT_EVERY = 6
 FORMATION = {'GK': 1, 'DEF': 4, 'MID': 4, 'FWD': 2}
 PREDICTORS = ['model'] + NAMES
+# What happened, for each expected event or chance the model gives
+OUTCOMES = {
+    'x_minutes': lambda df: df['post_minutes'],
+    'p_60': lambda df: df['post_minutes'] >= 60,
+    'p_goal': lambda df: df['post_goals'] > 0,
+    'p_assist': lambda df: df['post_assists'] > 0,
+    'p_team_clean_sheet': lambda df: df['post_opponent_goals'] == 0,
+    'p_clean_sheet': lambda df: df['post_clean_sheets'] > 0,
+    'p_3_saves': lambda df: df['post_saves'] > 2}
 
 
 def backtest(df, season):
@@ -29,7 +38,7 @@ def backtest(df, season):
         (pd.DataFrame): One row per player, gameweek and horizon
     """
     states = features.player_states(df)
-    deadlines = features.deadline_features(df)
+    deadlines = features.deadline_features(df, states)
     ratings = features.team_ratings(df)
     tables = (states, deadlines, ratings)
     in_season = df['season'] == season
@@ -38,6 +47,12 @@ def backtest(df, season):
         *tables, horizons=TRAIN_HORIZONS)
     test = features.build(df[in_season], *tables, horizons=HORIZONS)
     test = add_baselines(test, df)
+    for event, happened in OUTCOMES.items():
+        history = df.sort_values('kickoff_time')
+        history[f'did_{event}'] = happened(history).astype(float)
+        test[f'did_{event}'] = happened(test).astype(float)
+        test = last_average(
+            test, history, 20, f'last_20_{event}', f'did_{event}')
 
     start = df.loc[in_season, 't'].min()
     refit = start + (test['asof'] - start) // REFIT_EVERY * REFIT_EVERY
@@ -49,9 +64,12 @@ def backtest(df, season):
     test = test.rename(columns={
         'x_points': 'model', 'post_points': 'points',
         'post_minutes': 'minutes'})
+    test['matches'] = 1
+    events = [f'{prefix}{event}' for event in OUTCOMES
+              for prefix in ('', 'did_', 'last_20_')]
     return (
-        per_gameweek(test, PREDICTORS + ['points', 'minutes', 'p_play',
-                                         'p_60'])
+        per_gameweek(test, PREDICTORS + ['points', 'minutes', 'matches',
+                                         'p_play'] + events)
         .merge(test.groupby(['t', 'horizon', 'player_code'])['regular']
                .first().reset_index()))
 
@@ -77,6 +95,44 @@ def evaluate(predictions):
                     'rmse': np.sqrt((error ** 2).mean()),
                     'mae': error.abs().mean(), 'bias': error.mean(),
                     'rank_correlation': rank_correlation(df, name)})
+    return pd.DataFrame(out)
+
+
+def evaluate_events(predictions):
+    """ Score the expected minutes and chances in weeks with one match
+
+    Brier score for the chances and squared error for the minutes, against
+    the average of the club's last 20 matches and that of the position. Only
+    regulars count, except for the club's clean sheet: one row per club.
+    """
+    single = predictions[predictions['matches'] == 1]
+    df = single[single['regular']]
+    club = 'p_team_clean_sheet'
+    clubs = (
+        single.groupby(['season', 'horizon', 't', 'team'], as_index=False)
+        [[club, f'did_{club}', f'last_20_{club}']].median()
+        .assign(position='club'))
+    out = []
+    for event in OUTCOMES:
+        rows = df
+        if event == 'p_3_saves':
+            rows = df[df['position'] == 'GK']
+        elif event in ('p_goal', 'p_assist'):
+            rows = df[df['position'] != 'GK']
+        elif event == club:
+            rows = clubs
+        elif event == 'p_clean_sheet':
+            rows = df[df['position'].isin(['GK', 'DEF'])]
+        for (season, horizon), group in rows.groupby(['season', 'horizon']):
+            did = group[f'did_{event}']
+            average = did.groupby(group['position']).transform('mean')
+            out.append({
+                'season': season, 'horizon': horizon, 'event': event,
+                'rows': len(group), 'predicted': group[event].mean(),
+                'happened': did.mean(),
+                'model': ((group[event] - did) ** 2).mean(),
+                'last_20': ((group[f'last_20_{event}'] - did) ** 2).mean(),
+                'position_average': ((average - did) ** 2).mean()})
     return pd.DataFrame(out)
 
 
@@ -145,6 +201,8 @@ def main():
          if os.path.exists(f'{OUTPUT}/{s}.csv.gz')], ignore_index=True)
     evaluate(predictions).round(4).to_csv(
         f'{OUTPUT}/metrics.csv', index=False)
+    evaluate_events(predictions).round(4).to_csv(
+        f'{OUTPUT}/events.csv', index=False)
     best_eleven(predictions).reset_index().to_csv(
         f'{OUTPUT}/best_eleven.csv', index=False)
 
