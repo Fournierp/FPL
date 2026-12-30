@@ -39,7 +39,7 @@ uv run --locked python modeling/fixtures/dixon_coles.py
 
 ### Player History
 
-Builds one row per player and gameweek since 2016-17, to train the points model. See [data/player_history](data/player_history/README.md) for the columns and coverage.
+Builds one row per player and gameweek since 2016-17, with FPL's injury news before each deadline, to train the points model. See [data/player_history](data/player_history/README.md) for the columns and coverage.
 
 ```{bash}
 uv run --locked python processing/player_history.py
@@ -105,6 +105,8 @@ Apart from `fotmob.py`, the scripts in `scraping/` are no longer maintained. The
 [FotMob](https://www.fotmob.com/) - Expected goals and assists per match
 
 [FPL Review](https://fplreview.com/) - FPL Predictions
+
+[Randdalf/fplcache](https://github.com/Randdalf/fplcache) - FPL's player list four times a day, with injury news
 
 [Logos](https://www.transfermarkt.com/premier-league/transfers/wettbewerb/GB1) - Premier League clubs logos
 

@@ -10,7 +10,7 @@ No model predicts points directly. Each one predicts something that happens in a
 
 ```mermaid
 flowchart TD
-    A["Known before the deadline<br/>Past minutes, goals, expected goals and other stats, injury status, team mates in the same position, team ratings"]
+    A["Known before the deadline<br/>Past minutes, goals, expected goals and other stats, injury news, bans, team mates in the same position, team ratings"]
     A --> B["Minutes<br/>Exact minutes, and the chance of 0, 1 to 59 and 60+"]
     A --> C["Player, per 90 minutes<br/>Goals, assists, saves, bonus, cards"]
     A --> D["Club<br/>One clean sheet chance for the whole club"]
@@ -30,7 +30,7 @@ flowchart TD
 
 | Gradient boosted trees | Features | Rounds | Leaves per tree | Matches per leaf | L2 penalty |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Minutes | 29 | 150 | 31 | 400+ | 30 |
+| Minutes | 37 | 150 | 31 | 400+ | 30 |
 | Goals, assists | 24 | 100 | 15 | 300+ | 50 |
 | Saves | 2 | 60 | 6 | 150+ | 50 |
 | Bonus | 22 | 100 | 15 | 300+ | 50 |
@@ -47,23 +47,23 @@ flowchart TD
 
 ## Example
 
-Haaland at home to Hull City in 2026-27 GW16. The team ratings expected 1.99 goals for and 0.92 against. The model expected 84 minutes and a 97% chance of playing.
+Haaland at home to Hull City in 2026-27 GW16. The team ratings expected 1.99 goals for and 0.92 against. The model expected 85 minutes and a 98% chance of playing.
 
 |  | Chance | Points |
 | --- | ---: | ---: |
-| 60 minutes or more | 94% | 1.91 |
-| Goal | 47% | 2.59 |
-| Assist | 14% | 0.46 |
+| 60 minutes or more | 95% | 1.93 |
+| Goal | 49% | 2.71 |
+| Assist | 14% | 0.47 |
 | Defensive bonus | 1% | 0.03 |
-| Bonus points |  | 0.91 |
+| Bonus points |  | 0.92 |
 | Cards and other |  | -0.10 |
-| **Expected points** |  | **5.80** |
+| **Expected points** |  | **5.96** |
 
 The points also count a second goal, or the single point for playing less than 60 minutes. Haaland played 90 minutes and scored 13 points, with 2 goals.
 
 ## Features
 
-54 features, all known before the deadline. No FPL forecast, betting odds or line-ups.
+62 features, all known before the deadline. No FPL forecast, betting odds or line-ups.
 
 Price, ownership and transfers are left out. Transfer counts run up to the deadline itself, so they hold news that an earlier prediction would not have, and price added nothing measurable.
 
@@ -71,15 +71,15 @@ How much the error in points grows when each group is shuffled between players (
 
 | Group | Error |
 | --- | ---: |
-| Recent minutes | +27.9% |
-| Injury status | +10.8% |
-| Goal and assist rates | +3.0% |
-| Match and opponent | +2.6% |
+| Recent minutes | +27.4% |
+| Injuries and bans | +14.0% |
+| Goal and assist rates | +3.1% |
+| Match and opponent | +2.8% |
 | Points and bonus rates | +0.8% |
 | Rivals for the place | +0.3% |
 | Position | +0.2% |
-| Gameweek and distance | +0.1% |
 | Penalty order | +0.1% |
+| Gameweek and distance | 0.0% |
 | Saves, cards and defending rates | 0.0% |
 
 <details>
@@ -87,8 +87,8 @@ How much the error in points grows when each group is shuffled between players (
 
 | Group | Features | Used for |
 | --- | --- | --- |
-| Recent minutes | Last four gameweeks, share of minutes and starts, time since last appearance, new club or season | Minutes, goals and assists, bonus, cards |
-| Injury status | FPL's chance of playing | Minutes |
+| Recent minutes | Last four gameweeks, share of minutes and starts, minutes when fit, time since last appearance, new club or season | Minutes, goals and assists, bonus, cards |
+| Injuries and bans | FPL's chance of playing, what its news is about and how old it is, the expected return date, and bans worked out from cards | Minutes |
 | Rivals for the place | Recent minutes of team mates in the same position, both fit and missing, and the player's rank among them | Minutes |
 | Match and opponent | Venue, goals expected for and against, double gameweek | Minutes, goals and assists, saves, bonus, cards, defensive bonus |
 | Points and bonus | Points, bonus, bonus system score, ICT index | Goals and assists, bonus |
@@ -113,15 +113,15 @@ Every Premier League match from 2017-18 to 2026-27 GW16, with all listed players
 | 2017-18 | 380 | 56% | Understat | 3% | Yes |
 | 2018-19 | 380 | 60% | Understat | 97% | Yes |
 | 2019-20 | 380 | 64% | Understat | 94% | None |
-| 2020-21 | 380 | 69% | FotMob | 93% | None |
+| 2020-21 | 380 | 69% | FotMob | 95% | None |
 | 2021-22 | 380 | 74% | FotMob | 99% | None |
-| 2022-23 | 380 | 79% | FotMob | 93% | None |
-| 2023-24 | 380 | 85% | FotMob | 96% | None |
-| 2024-25 | 380 | 91% | FotMob | 90% | None |
-| 2025-26 | 380 | 97% | FotMob | 27% | Yes |
-| 2026-27 | 160 | 100% | FotMob | 11% | Yes |
+| 2022-23 | 380 | 79% | FotMob | 99% | None |
+| 2023-24 | 380 | 85% | FotMob | 99% | None |
+| 2024-25 | 380 | 91% | FotMob | 100% | None |
+| 2025-26 | 380 | 97% | FotMob | 100% | Yes |
+| 2026-27 | 160 | 100% | FotMob | 100% | Yes |
 
-Weight compares a match at the end of that season with the latest one. Injury status is the share of the season for which we have it.
+Weight compares a match at the end of that season with the latest one. Injury status is the share of the season for which we have it. Since April 2021 it was saved about four hours before each deadline.
 
 ## Testing
 
@@ -131,7 +131,7 @@ Typical miss (RMSE) for regular starters in the next gameweek, in points. Lower 
 
 | Method | 2024-25 | 2025-26 | 2026-27, to GW16 |
 | --- | ---: | ---: | ---: |
-| Our model | 3.00 | 3.07 | 3.13 |
+| Our model | 2.98 | 3.02 | 3.08 |
 | Best simple average | 3.16 | 3.25 | 3.31 |
 
 Average chances over the same three seasons, for regular starters in the next gameweek:
@@ -143,15 +143,15 @@ Average chances over the same three seasons, for regular starters in the next ga
 | Goal | 9.4% | 9.5% |
 | Assist | 8.9% | 8.8% |
 | 3 or more saves, goalkeepers | 51.1% | 48.1% |
-| 60 minutes or more | 78.3% | 78.5% |
+| 60 minutes or more | 78.4% | 78.5% |
 
-Expected minutes miss by 27 (RMSE), against 33 for a player's average over the last 20 matches. Club clean sheet chances are nearly as good as the bookmakers', with a Brier score of 0.187 against 0.186 from 2018-19 to 2021-22.
+Expected minutes miss by 25 (RMSE), against 33 for a player's average over the last 20 matches. Club clean sheet chances are nearly as good as the bookmakers', with a Brier score of 0.187 against 0.186 from 2018-19 to 2021-22.
 
 See also [how it compares with FPL Review](../fpl-review/README.md).
 
 ## Limits
 
-- **Injury news** is mostly missing from the last two seasons of training data.
+- **Injury news** from before April 2021 is often days old. In 2017-18 it is almost all missing.
 - **Line-ups and rotation** are not known to it.
 - **Saves** come out a little high: 3 or more are predicted 51% of the time and happen 48%.
 - **Points are an average.** It gives the chance of a goal, not of a 10-point score.

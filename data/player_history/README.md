@@ -14,7 +14,12 @@ Rebuild from the repository root. `--update` fetches the latest archive, and `--
 uv run --locked python processing/player_history.py --update --live
 ```
 
-The script clones [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) into `data/fpl_official/vaastav/archive`, which git ignores. These files were built from commit `7ca01d38`, plus gameweeks 11 to 16 of 2026-27 from the FPL site.
+The script clones two archives, which git ignores:
+
+- [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League) into `data/fpl_official/vaastav/archive`, for the results and the older injury news
+- [Randdalf/fplcache](https://github.com/Randdalf/fplcache) into `data/fpl_official/fplcache`, for FPL's player list as it stood before each deadline. It has saved four copies a day since April 2021.
+
+These files were built from commits `7ca01d38` and `12f0db1e`, plus gameweeks 11 to 16 of 2026-27 from the FPL site.
 
 ## What was known when
 
@@ -25,9 +30,9 @@ The script clones [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fa
 
 Columns without a prefix identify the player, club and match. `player_code` stays the same across seasons; `element` changes every season.
 
-`pre_price`, `pre_selected` and the transfer counts are the values at the deadline. `pre_ep_next`, `pre_form`, `pre_points_per_game`, `pre_status`, `pre_chance_of_playing` and `pre_penalties_order` come from the last copy of FPL's player list committed to the archive before the deadline. `pre_snapshot_hours` says how long before the deadline that was. A copy is used only if its season totals equal the points scored up to the previous gameweek. An empty `pre_chance_of_playing` means FPL had flagged nothing.
+`pre_price`, `pre_selected` and the transfer counts are the values at the deadline. `pre_ep_next`, `pre_form`, `pre_points_per_game`, `pre_status`, `pre_chance_of_playing`, `pre_penalties_order`, `pre_news` and `pre_news_added` come from the last copy of FPL's player list saved before the deadline. `pre_snapshot_hours` says how long before the deadline that was: about four hours since April 2021, and often two or three days before that. fplcache's copy is used where there is one from the last two days, if FPL showed that gameweek as the next one. Otherwise it is the last one in vaastav's archive, if its season totals equal the points scored up to the previous gameweek. An empty `pre_chance_of_playing` means FPL had flagged nothing. `pre_news` is FPL's own text, such as "Knee injury - Expected back 18 Jan", and `pre_news_added` the day it was added.
 
-`post_ep_scraped_after` is the archive's `xP`. It was collected after the matches and is not a forecast: for players who featured, it correlates with points at 0.55, against 0.23 for `pre_ep_next`. Do not use it as a feature or a baseline.
+`post_ep_scraped_after` is the archive's `xP`. It was collected after the matches and is not a forecast: for players who featured, it correlates with points at 0.62, against 0.27 for `pre_ep_next`. Do not use it as a feature or a baseline.
 
 ## Coverage
 
@@ -37,13 +42,13 @@ Columns without a prefix identify the player, club and match. `player_code` stay
 | 2017-18 | 38 | 1 | FBref, Understat |
 | 2018-19 | 38 | 37 | FBref, Understat |
 | 2019-20 | 38 | 34 | FBref, Understat |
-| 2020-21 | 38 | 36 | FBref, Understat |
+| 2020-21 | 38 | 37 | FBref, Understat |
 | 2021-22 | 38 | 38 | FBref, Understat to 7 November |
-| 2022-23 | 37 | 35 | FPL |
-| 2023-24 | 38 | 37 | FPL |
-| 2024-25 | 38 | 35 | FPL |
-| 2025-26 | 38 | 11 | FPL |
-| 2026-27 | 16 | 2 | FPL |
+| 2022-23 | 37 | 37 | FPL |
+| 2023-24 | 38 | 38 | FPL |
+| 2024-25 | 38 | 38 | FPL |
+| 2025-26 | 38 | 38 | FPL |
+| 2026-27 | 16 | 16 | FPL |
 
 ## Things to know
 

@@ -65,7 +65,8 @@ def upcoming(static, fixtures, season, next_gw, horizon):
         'pre_status': players['status'],
         'pre_chance_of_playing': pd.to_numeric(
             players['chance_of_playing_next_round']),
-        'pre_penalties_order': pd.to_numeric(players['penalties_order'])})
+        'pre_penalties_order': pd.to_numeric(players['penalties_order']),
+        'pre_news': players['news'], 'pre_news_added': players['news_added']})
     return players.merge(sides, on='team_id').drop(columns='team_id')
 
 

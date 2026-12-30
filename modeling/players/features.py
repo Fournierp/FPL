@@ -10,6 +10,7 @@ FOTMOB = 'data/fotmob'
 POSITIONS = ['GK', 'DEF', 'MID', 'FWD']
 GWS = 38
 HALF_LIVES = [2, 6, 20]  # Gameweeks
+FIT_HALF_LIVES = [4, 12]
 # Minutes of average play mixed into each per 90 rate, so that a player with
 # little history starts from the average of their position.
 PRIOR_MINUTES = 270
@@ -25,6 +26,18 @@ DC_FIRST_SEASON = '2025-26'
 STATS = [
     'core_points', 'xg', 'xa', 'goals', 'assists', 'bps', 'bonus', 'ict',
     'saves', 'yellow', 'dc_actions']
+# Yellow cards that bring a ban: (cards, up to which club match, matches out)
+YELLOW_BANS = [(5, 19, 1), (10, 32, 2)]
+# A red card means one to three matches out
+RED_BAN = 2
+# What FPL's injury news is about. The first pattern that fits counts, and
+# news that fits none gets the next number.
+NEWS_KINDS = {
+    1: 'suspend', 2: 'illness|covid|virus', 3: 'knock',
+    4: 'international|ineligible|parent club|compassion|personal',
+    5: 'fitness', 6: 'hamstring|knee|achilles|thigh|calf|groin|muscle'}
+LEFT_CLUB, OTHER_NEWS = 7, 8
+NEWS_FEATURES = ['news_kind', 'news_days', 'unknown_return']
 RIVAL_FEATURES = ['share_rank', 'squad_size', 'rivals_fit', 'rivals_out']
 IDS = ['season', 'gw', 'fixture', 'player_code', 'element', 'name',
        'web_name', 'position', 'team', 'team_code', 'opponent',
@@ -67,6 +80,13 @@ def prepare(df):
     df = df.copy()
     df['t'] = gameweek_index(df['season'], df['gw'])
     df['kickoff_time'] = pd.to_datetime(df['kickoff_time'], utc=True)
+
+    # FPL's chance of playing. It leaves the chance empty for fit players.
+    df['available'] = (
+        pd.to_numeric(df['pre_chance_of_playing'])
+        .fillna(df['pre_status'].map({'a': 100}).fillna(0))
+        .where(df['pre_status'].notna()))
+    df['ban'] = _bans(df)
 
     df['minutes_class'] = np.select(
         [df['post_minutes'] >= 60, df['post_minutes'] > 0], [2, 1], 0)
@@ -118,6 +138,28 @@ def gameweek_index(season, gw):
     return season.str[:4].astype(int) * GWS + gw.astype(int)
 
 
+def _bans(df):
+    """ Matches each player will miss for the cards in each match """
+    order = df.sort_values('kickoff_time')
+    clubs = order.drop_duplicates(['season', 'team_code', 'fixture'])
+    number = clubs.groupby(['season', 'team_code']).cumcount() + 1
+    number = clubs[['season', 'team_code', 'fixture']].assign(number=number)
+    order = order[['season', 'team_code', 'fixture', 'player_code',
+                   'post_yellow_cards', 'post_red_cards']].reset_index()
+    order = order.merge(
+        number, on=['season', 'team_code', 'fixture'], how='left')
+    red = order['post_red_cards'] > 0
+    # A second yellow counts as a red card, not towards the yellow card bans
+    yellow = order['post_yellow_cards'].where(~red, 0).fillna(0)
+    cards = yellow.groupby(
+        [order['player_code'], order['season']]).cumsum()
+    ban = red * RED_BAN
+    for limit, last_match, matches in YELLOW_BANS:
+        reached = (cards >= limit) & (cards - yellow < limit)
+        ban += reached * (order['number'] <= last_match) * matches
+    return pd.Series(ban.to_numpy(), order['index']).reindex(df.index)
+
+
 def player_states(df):
     """ Summarise what each player had done up to and including a gameweek
 
@@ -135,6 +177,8 @@ def player_states(df):
              matches=('fixture', 'size'),
              played=('appeared', 'sum'),
              hour=('full', 'sum'),
+             ban=('ban', 'max'),
+             available=('available', 'last'),
              state_team=('team_code', 'last'),
              state_season=('season', 'last'),
              position=('position', 'last'))
@@ -155,6 +199,17 @@ def player_states(df):
     out['last_played_t'] = (
         last_played.groupby(gws['player_code'], sort=False).ffill())
 
+    # Matches still to miss, from the last gameweek and the one before
+    out['ban_now'] = gws['ban']
+    out['ban_left'] = (by_player['ban'].shift(1).fillna(0) - 1).clip(lower=0)
+
+    # Minutes when fit, so that a long injury does not look like a lost place
+    fit = (gws['available'] / 100).fillna(1).where(gws['minutes'] == 0, 1)
+    unused = ((gws['minutes'] == 0) & (fit == 1)).astype(float)
+    out['fit_unused_4'] = (
+        unused.groupby(gws['player_code'], sort=False)
+        .rolling(4, min_periods=1).sum().to_numpy())
+
     prior_90 = {s: _position_average(gws, s) for s in STATS}
     seen = gws[STATS].notna()
     inputs = pd.concat([
@@ -162,6 +217,12 @@ def player_states(df):
         gws[STATS].fillna(0),
         seen.mul(gws['minutes'], axis=0).add_suffix('_seen')], axis=1)
     order = by_player.cumcount().to_numpy()
+    for hl in FIT_HALF_LIVES:
+        total = _decayed(
+            np.column_stack([fit * share / 90, fit, np.ones(len(gws))]),
+            order, 1 - 0.5 ** (1 / hl))
+        out[f'fit_share_{hl}'] = (
+            total[:, 0] / (total[:, 1] + 0.05 * total[:, 2]))
     for hl in HALF_LIVES:
         alpha = 1 - 0.5 ** (1 / hl)
         total = pd.DataFrame(
@@ -227,13 +288,11 @@ def deadline_features(df, states):
         df.sort_values('kickoff_time')
         .drop_duplicates(['player_code', 't'])
         [['player_code', 't', 'team_code', 'position', 'pre_status',
-          'pre_chance_of_playing', 'pre_penalties_order']]
+          'available', 'pre_penalties_order', 'pre_news', 'pre_news_added']]
         .copy())
     known = pre['pre_status'].notna()
-    pre['available'] = (
-        pre['pre_chance_of_playing']
-        .fillna(pre['pre_status'].map({'a': 100}).fillna(0))
-        .where(known))
+    start = pre['t'].map(df.groupby('t')['kickoff_time'].min())
+    pre = pre.join(_read_news(pre, start).where(known))
     pre['penalty_taker'] = pre['pre_penalties_order'].fillna(9).where(known)
 
     # Recent minutes of the other players of the club in the same position:
@@ -252,8 +311,41 @@ def deadline_features(df, states):
     for name, minutes in [('rivals_fit', recent * fit),
                           ('rivals_out', usual * (1 - fit))]:
         pre[name] = minutes.groupby(group).transform('sum') - minutes
-    return pre[['player_code', 't', 'available', 'penalty_taker'] +
-               RIVAL_FEATURES]
+    return pre[['player_code', 't', 'available', 'penalty_taker',
+                'expected_back'] + NEWS_FEATURES + RIVAL_FEATURES]
+
+
+def _read_news(pre, start):
+    """ Kind, age and return date of FPL's injury news
+
+    Args:
+        pre (pd.DataFrame): pre_news, pre_news_added and pre_status
+        start (pd.Series): First kickoff of the gameweek
+    """
+    news = pre['pre_news'].fillna('').astype(str)
+    text = news.str.lower()
+    rules = [text == '', pre['pre_status'] == 'u']
+    rules += [text.str.contains(words) for words in NEWS_KINDS.values()]
+    out = pd.DataFrame(index=pre.index)
+    out['news_kind'] = np.select(
+        rules, [0, LEFT_CLUB] + list(NEWS_KINDS), OTHER_NEWS).astype(float)
+    out['unknown_return'] = text.str.contains('unknown return').astype(float)
+    added = pd.to_datetime(
+        pre['pre_news_added'].astype('string').str[:10], utc=True)
+    out['news_days'] = (
+        (start.dt.normalize() - added).dt.days.clip(0, 200))
+
+    # 'Expected back 18 Jan' or 'Suspended until 3 Dec': FPL leaves out the
+    # year, so take the closest one, with injuries lasting months ahead
+    date = news.str.extract(
+        r'(?:Expected back|until) (\d{1,2} [A-Z][a-z]{2})')[0]
+    back = pd.to_datetime(
+        date + ' ' + start.dt.year.astype(str), format='%d %b %Y',
+        errors='coerce', utc=True)
+    days = (back - start).dt.days
+    back = back.mask(days < -120, back + pd.DateOffset(years=1))
+    out['expected_back'] = back.mask(days > 250, back - pd.DateOffset(years=1))
+    return out
 
 
 def team_ratings(df, half_life=150, ridge=5.0):
@@ -361,8 +453,8 @@ def build(targets, states, deadlines, ratings, horizons=(1,)):
         (pd.DataFrame): `targets` with features, repeated for every horizon
     """
     targets = targets[[
-        c for c in targets if not c.startswith('pre_') and c not in STATS
-        or c == 'core_points']]
+        c for c in targets if not c.startswith('pre_')
+        and c not in STATS + ['available', 'ban'] or c == 'core_points']]
     frames = []
     for horizon in horizons:
         df = targets[targets['gw'] >= horizon].copy()
@@ -399,6 +491,17 @@ def build(targets, states, deadlines, ratings, horizons=(1,)):
 
     df['saves_x_opponent'] = df['saves_90_20'] * df['opponent_xg']
 
+    # Days from the expected return to the match, negative if still out
+    df['days_since_return'] = (
+        (df['kickoff_time'].dt.normalize() - df['expected_back'])
+        .dt.days.clip(-60, 60))
+    # Bans end with the season, and shrink with every gameweek in between
+    ahead = df['horizon'] - 1
+    same_season = df['state_season'] == df['season']
+    df['ban_due'] = sum(
+        (df[ban].fillna(0) - ahead).clip(lower=0) * same_season
+        for ban in ['ban_now', 'ban_left'])
+
     df['gws_since_played'] = (df['asof'] - df['last_played_t']).clip(upper=60)
     df['new_club'] = (df['state_team'] != df['team_code']).astype(float)
     df['new_season'] = (df['state_season'] != df['season']).astype(float)
@@ -423,10 +526,13 @@ STATE_FEATURES = (
     [f'{name}_{hl}' for hl in HALF_LIVES
      for name in ['minutes_share', 'play_rate', 'hour_rate']] +
     ['n_gws', 'gws_since_played', 'new_club', 'new_season'])
+ABSENCE_FEATURES = (
+    NEWS_FEATURES + ['days_since_return', 'ban_due', 'fit_unused_4'] +
+    [f'fit_share_{hl}' for hl in FIT_HALF_LIVES])
 FIXTURE_FEATURES = ['home', 'team_xg', 'opponent_xg', 'n_fixtures']
 MINUTES_FEATURES = (
     ['position_id', 'gw', 'horizon', 'available'] + STATE_FEATURES +
-    RIVAL_FEATURES + FIXTURE_FEATURES)
+    ABSENCE_FEATURES + RIVAL_FEATURES + FIXTURE_FEATURES)
 MATCH_FEATURES = ['position_id', 'home', 'team_xg', 'opponent_xg']
 MINUTES_SHARES = [f'minutes_share_{hl}' for hl in HALF_LIVES]
 
