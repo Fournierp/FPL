@@ -47,7 +47,7 @@ uv run --locked python processing/player_history.py
 
 ### Player Points
 
-Predicts every player's points for the next six gameweeks. See [modeling/players](modeling/players/README.md) for the method and the results.
+Predicts every player's points for the next eight gameweeks. See [modeling/players](modeling/players/README.md) for the method and the results.
 
 ```{bash}
 uv run --locked python modeling/players/predict.py

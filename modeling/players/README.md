@@ -1,11 +1,11 @@
 # Player points model
 
-Predicts the FPL points of every player for the next one to six gameweeks, from [data/player_history](../../data/player_history/README.md).
+Predicts the FPL points of every player for the next one to eight gameweeks, from [data/player_history](../../data/player_history/README.md).
 
 Run the commands below from the root of the repository, with `uv run --locked` in front of `python`.
 
 ```bash
-python modeling/players/predict.py        # next six gameweeks, needs the FPL site
+python modeling/players/predict.py        # next eight gameweeks, needs the FPL site
 python modeling/players/optimizer_export.py  # the same, for the FPL-Optimization app
 python modeling/players/backtest.py       # test on past seasons, about 10 minutes
 python modeling/players/test_features.py  # check that nothing leaks from the future, and the injury news and bans
@@ -34,6 +34,7 @@ This writes `data/projections/enriched_expected_points_GW<next>.csv` in the app'
 - `selling_price` is today's price, except for your squad: what you paid plus half of the profit, rounded down. What you paid comes from your transfers on the FPL site, leaving out free hits, or the price at the start of the season for players you never transferred in. This assumes the team was entered before GW1.
 - `xMins` is the expected minutes per match, as the minutes model predicts them.
 - Players who share a name get their club added, such as `Palmer (CHE)`.
+- The file covers eight gameweeks, or fewer near the end of the season, so the app's Horizon slider goes up to 8. It starts at 5.
 - `<gw>_Pts` and `<gw>_xMins` repeat the values by gameweek, which the app's free hit plans read.
 
 ## How it works
@@ -88,10 +89,25 @@ Typical error in points per player and gameweek (RMSE, lower is better), next ga
 | Last match | 2.59 | 4.26 | 2.61 | 4.38 | 2.78 | 4.34 |
 | Average, last 10 played | 2.43 | 3.25 | 2.47 | 3.31 | 2.59 | 3.35 |
 | Position average | 2.34 | 3.64 | 2.38 | 3.74 | 2.52 | 3.82 |
-| Random past result | 3.40 | 4.40 | 3.44 | 4.46 | 3.55 | 4.57 |
-| Random, same position | 3.41 | 4.40 | 3.40 | 4.45 | 3.53 | 4.49 |
+| Random past result | 3.42 | 4.39 | 3.45 | 4.46 | 3.55 | 4.54 |
+| Random, same position | 3.39 | 4.40 | 3.40 | 4.45 | 3.53 | 4.54 |
 
 The model's error is lower than every baseline's in each season, for all players and for regulars, and the 95% intervals over gameweeks exclude zero (`improvement.csv`).
+
+Typical error by gameweeks ahead, over the three seasons, against the best of the averages over 5 to 38 matches:
+
+| Gameweeks ahead | Model, all | Best average | Model, regulars | Best average |
+| --- | --- | --- | --- | --- |
+| 1 | 1.90 | 2.10 | 3.02 | 3.23 |
+| 2 | 1.97 | 2.11 | 3.05 | 3.21 |
+| 3 | 1.99 | 2.12 | 3.04 | 3.19 |
+| 4 | 2.02 | 2.13 | 3.06 | 3.20 |
+| 5 | 2.04 | 2.14 | 3.06 | 3.20 |
+| 6 | 2.05 | 2.15 | 3.07 | 3.20 |
+| 7 | 2.06 | 2.15 | 3.07 | 3.20 |
+| 8 | 2.06 | 2.16 | 3.06 | 3.19 |
+
+The model trains on matches as seen 1, 3 and 6 gameweeks before. Adding 8, or using it instead of 6, changed the error by less than 0.1% on 2022-23 and 2023-24.
 
 The return dates, kinds of news, bans and minutes when fit lower the error in every group. Without them, and with only FPL's chance of playing, it grows by (change in RMSE over the three seasons, with 95% intervals over gameweeks):
 
@@ -110,7 +126,7 @@ Average points per gameweek of the 4-4-2 each method would pick, with no budget 
 | Average, last 20 | 49.7 | 47.1 | 48.8 |
 | Average, last 10 | 49.3 | 42.2 | 48.6 |
 | Average, last 5 | 50.0 | 43.0 | 44.9 |
-| Random past result | 12.5 | 13.1 | 15.1 |
+| Random past result | 13.9 | 13.2 | 12.9 |
 
 Six gameweeks ahead:
 
@@ -121,7 +137,20 @@ Six gameweeks ahead:
 | Average, last 20 | 45.5 | 42.4 | 40.3 |
 | Average, last 10 | 45.4 | 41.6 | 35.7 |
 | Average, last 5 | 43.9 | 39.6 | 34.4 |
-| Random past result | 14.6 | 13.1 | 19.5 |
+| Random past result | 15.8 | 14.4 | 17.0 |
+
+Eight gameweeks ahead:
+
+| | 2024-25 | 2025-26 | 2026-27 to GW16 |
+| --- | --- | --- | --- |
+| **Model** | 51.2 | 49.6 | 42.2 |
+| Average, last 38 matches | 47.9 | 39.5 | 43.0 |
+| Average, last 20 | 45.3 | 43.0 | 42.4 |
+| Average, last 10 | 44.5 | 43.1 | 42.4 |
+| Average, last 5 | 46.7 | 39.1 | 41.4 |
+| Random past result | 12.8 | 14.4 | 16.0 |
+
+In 2026-27 the model's 4-4-2 no longer beats the best average from six gameweeks ahead, with only 9 to 11 gameweeks to compare.
 
 How good the chances are, for regulars in the next gameweek. The Brier score is the average squared gap between the chance and what happened (lower is better), over the three seasons:
 

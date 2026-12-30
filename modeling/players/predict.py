@@ -11,6 +11,7 @@ from points_model import EVENTS, TRAIN_HORIZONS, PointsModel, per_gameweek
 API = 'https://fantasy.premierleague.com/api'
 OUTPUT = 'data/predictions/players'
 FIRST_SEASON = '2017-18'
+HORIZON = 8
 POSITIONS = {1: 'GK', 2: 'DEF', 3: 'MID', 4: 'FWD'}
 
 
@@ -136,8 +137,8 @@ def predict_next(horizon):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--horizon', type=int, default=6,
-                        help='gameweeks to predict (tested up to 6)')
+    parser.add_argument('--horizon', type=int, default=HORIZON,
+                        help=f'gameweeks to predict (tested up to {HORIZON})')
     args = parser.parse_args()
 
     predictions, static, season, next_gw = predict_next(args.horizon)

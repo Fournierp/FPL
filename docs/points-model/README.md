@@ -1,6 +1,6 @@
 # How the points model works
 
-It predicts how long every player plays and their chances of a goal, an assist, a clean sheet and saves in the next six gameweeks. FPL's rules then turn these into points.
+It predicts how long every player plays and their chances of a goal, an assist, a clean sheet and saves in the next eight gameweeks. FPL's rules then turn these into points.
 
 [index.html](index.html) is the same page with an example to play with. Download it and open it in a browser. The code and full results are in [modeling/players](../../modeling/players/README.md).
 

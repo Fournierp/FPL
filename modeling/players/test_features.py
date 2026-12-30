@@ -54,7 +54,7 @@ def test_results_after_the_deadline_do_not_matter():
     changed.loc[after, 'pre_news'] = 'Knee injury - Expected back 1 Mar'
     changed.loc[after, 'pre_news_added'] = '2025-08-01'
 
-    for horizon in (1, 3):
+    for horizon in (1, 3, 8):
         before, after = inputs(raw, horizon), inputs(changed, horizon)
         assert len(before) > 500
         pd.testing.assert_frame_equal(before, after)
