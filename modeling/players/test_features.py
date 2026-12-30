@@ -13,13 +13,17 @@ def inputs(raw, horizon):
     """ Everything the predictions for one gameweek are made from """
     df = features.prepare(raw)
     targets = df[(df['season'] == SEASON) & (df['gw'] == GW + horizon - 1)]
-    tables = (features.player_states(df), features.deadline_features(df),
+    states = features.player_states(df)
+    tables = (states, features.deadline_features(df, states),
               features.team_ratings(df[df['season'] >= '2024-25']))
     built = features.build(targets, *tables, horizons=(horizon,))
     built = add_baselines(built, df)
+    # The model fills in the minutes class itself, for each case
     columns = sorted(set(
-        features.MINUTES_FEATURES + features.POINTS_FEATURES +
-        features.DC_FEATURES + NAMES + ['regular']))
+        features.MINUTES_FEATURES +
+        features.ATTACK_FEATURES + features.SAVES_FEATURES +
+        features.BONUS_FEATURES + features.CARD_FEATURES +
+        features.DC_FEATURES + NAMES + ['regular']) - {'minutes_class'})
     return (
         built.sort_values(['player_code', 'fixture'])[columns]
         .reset_index(drop=True).astype(float))
@@ -35,8 +39,12 @@ def test_results_after_the_deadline_do_not_matter():
         if raw.loc[later, column].notna().any():
             changed[column] = changed[column].astype(float)
             changed.loc[later, column] = rng.integers(0, 90, later.sum())
-    for column in ['pre_price', 'pre_selected', 'pre_transfers_in']:
-        after = (raw['season'] == SEASON) & (raw['gw'] > GW)
+    # Price, ownership and transfers at the deadline itself must not count
+    # either: they hold news that earlier predictions cannot have
+    for column, first in [('pre_price', GW), ('pre_selected', GW),
+                          ('pre_transfers_in', GW), ('pre_transfers_out', GW),
+                          ('pre_chance_of_playing', GW + 1)]:
+        after = (raw['season'] == SEASON) & (raw['gw'] >= first)
         changed[column] = changed[column].astype(float)
         changed.loc[after, column] = rng.integers(0, 90, after.sum())
 

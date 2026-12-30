@@ -9,7 +9,7 @@ python modeling/players/predict.py        # next six gameweeks, needs the FPL si
 python modeling/players/optimizer_export.py  # the same, for the FPL-Optimization app
 python modeling/players/backtest.py       # test on past seasons, about 10 minutes
 python modeling/players/test_features.py  # check that nothing leaks from the future
-python modeling/players/test_points_model.py  # check that ruled-out players get next to nothing
+python modeling/players/test_points_model.py  # check the scoring rules and the chances
 python modeling/players/test_optimizer_export.py  # check the prices, names and columns the app reads
 ```
 
@@ -32,19 +32,25 @@ This writes `data/projections/enriched_expected_points_GW<next>.csv` in the app'
 - The FPL team id changes every season. Use the same one in the app's sidebar. The script prints the team's name and squad to check.
 - `purchase_price` is today's price for everyone, because that is what the app pays when it buys.
 - `selling_price` is today's price, except for your squad: what you paid plus half of the profit, rounded down. What you paid comes from your transfers on the FPL site, leaving out free hits, or the price at the start of the season for players you never transferred in. This assumes the team was entered before GW1.
-- `xMins` is the expected minutes per match: the chances of a short and of a long appearance, times the usual minutes in each case.
+- `xMins` is the expected minutes per match, as the minutes model predicts them.
 - Players who share a name get their club added, such as `Palmer (CHE)`.
 - `<gw>_Pts` and `<gw>_xMins` repeat the values by gameweek, which the app's free hit plans read.
 
 ## How it works
 
-1. **Minutes.** The chance that a player gets no minutes, 1 to 59, or 60 or more. The next gameweek has its own model, since injury news says much more about it than about later ones. Players FPL lists at 0% get at most a 4% chance of playing it, which is how often such regular starters did play when the news was under two days old.
-2. **Points given the minutes**, under the rules every season shares.
-3. **Defensive contribution points**, predicted apart and added from 2025-26 on, when they began. Older seasons therefore stay usable for steps 1 and 2.
+1. **Minutes.** The exact minutes expected, and the chances of no minutes, 1 to 59, or 60 or more, which FPL's rules depend on. The next gameweek has its own models, since injury news says much more about it than about later ones. Players FPL lists at 0% get at most a 4% chance of playing it, which is how often such regular starters did play when the news was under two days old.
+2. **Events per 90 minutes.** Goals, assists, saves, bonus and cards each have their own Poisson model. Goals and assists scale with the goals expected of the team, and learn from a mix of 40% actual and 60% expected goals or assists.
+3. **Clean sheets are predicted for the club.** Its chance is that of no goal when the team ratings expect `opponent_xg` goals (`p_team_clean_sheet`), the same for all team mates. A player's own chance (`p_clean_sheet`) also needs 60 minutes, and only counts the minutes they are on. Goals conceded work the same way.
+4. **Chances.** Rates times minutes give the chance of a goal, an assist and three saves or more. The chance of the defensive contribution points has its own model, since those began in 2025-26.
+5. **Points.** FPL's rules applied to all of these. No model predicts points directly.
 
-Expected points are the sum over the three cases of step 1. All parts are gradient boosted trees from scikit-learn. A double gameweek is the sum of its two matches.
+The minutes and event models are gradient boosted trees from scikit-learn. A double gameweek adds up its two matches.
 
-The features are recent minutes, rates per 90 (points, expected goals and assists, bonus, defensive actions...) over three time spans, price, ownership, injury status, and expected goals for both teams. Those come from attack and defence ratings refitted on past scores before each gameweek (`features.team_ratings`). They are Poisson ratings like the ones in `modeling/fixtures/dixon_coles.py`, which itself reads FiveThirtyEight files.
+The features are recent minutes, the recent minutes of rivals for the same position, rates per 90 over two or three time spans, injury status, penalty order, and expected goals for both teams. Those come from attack and defence ratings refitted before each gameweek on past goals (30%) and expected goals (70%) (`features.team_ratings`).
+
+**Price, ownership and transfers are not used.** FPL's transfer counts run up to the deadline itself, so they hold news of the last hours. That made the backtest look better than predictions made earlier could be: with the counts of the previous deadline instead, most of the gain was gone. Price added nothing measurable.
+
+`predict.py` saves the points in `GW<next>.csv` and the expected minutes, events and chances in `GW<next>_events.csv`, and each club's clean sheet chances in `GW<next>_clean_sheets.csv`.
 
 FPL's own forecast is not used, neither as a feature nor as a baseline.
 
@@ -66,7 +72,7 @@ Typical error in points per player and gameweek (RMSE, lower is better), next ga
 
 | | 2024-25 all | regulars | 2025-26 all | regulars | 2026-27 to GW16 all | regulars |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Model** | 1.88 | 3.01 | 1.90 | 3.06 | 2.06 | 3.11 |
+| **Model** | 1.89 | 3.00 | 1.92 | 3.07 | 2.08 | 3.13 |
 | Average, last 38 matches | 2.06 | 3.16 | 2.10 | 3.28 | 2.30 | 3.35 |
 | Average, last 20 | 2.05 | 3.18 | 2.08 | 3.25 | 2.27 | 3.31 |
 | Average, last 10 | 2.05 | 3.24 | 2.09 | 3.30 | 2.25 | 3.34 |
@@ -75,41 +81,63 @@ Typical error in points per player and gameweek (RMSE, lower is better), next ga
 | Last match | 2.59 | 4.26 | 2.61 | 4.38 | 2.78 | 4.34 |
 | Average, last 10 played | 2.43 | 3.25 | 2.47 | 3.31 | 2.59 | 3.35 |
 | Position average | 2.34 | 3.64 | 2.38 | 3.74 | 2.52 | 3.82 |
-| Random past result | 3.38 | 4.40 | 3.43 | 4.44 | 3.51 | 4.50 |
-| Random, same position | 3.43 | 4.42 | 3.39 | 4.45 | 3.56 | 4.63 |
+| Random past result | 3.40 | 4.40 | 3.44 | 4.46 | 3.55 | 4.57 |
+| Random, same position | 3.41 | 4.40 | 3.40 | 4.45 | 3.53 | 4.49 |
 
 The model's error is lower than every baseline's in each season, for all players and for regulars, and the 95% intervals over gameweeks exclude zero (`improvement.csv`).
+
+Against the previous version, which predicted points directly and used price, ownership and transfers, over the three seasons (change in RMSE, next gameweek, with 95% intervals over gameweeks):
+
+| | All players | Regulars |
+| --- | --- | --- |
+| Previous version | +0.5% (+0.3% to +0.8%) | +0.2% (0.0% to +0.4%) |
+| Previous version, where injury status is known | +0.3% (-0.1% to +0.7%) | -0.1% (-0.5% to +0.2%) |
+| Previous version without price, ownership and transfers | -0.2% (-0.4% to -0.1%) | -0.3% (-0.5% to -0.1%) |
+
+The previous version is ahead where injury status is missing from the history, because transfers stood in for the news. `predict.py` always has the status.
 
 Average points per gameweek of the 4-4-2 each method would pick, with no budget and no captain:
 
 | | 2024-25 | 2025-26 | 2026-27 to GW16 |
 | --- | --- | --- | --- |
-| **Model** | 59.6 | 56.6 | 53.8 |
+| **Model** | 62.9 | 54.8 | 54.8 |
 | Average, last 38 matches | 51.1 | 43.6 | 46.9 |
 | Average, last 20 | 49.7 | 47.1 | 48.8 |
 | Average, last 10 | 49.3 | 42.2 | 48.6 |
 | Average, last 5 | 50.0 | 43.0 | 44.9 |
-| Random past result | 14.4 | 14.9 | 15.6 |
+| Random past result | 12.5 | 13.1 | 15.1 |
 
 Six gameweeks ahead:
 
 | | 2024-25 | 2025-26 | 2026-27 to GW16 |
 | --- | --- | --- | --- |
-| **Model** | 50.9 | 48.0 | 41.8 |
+| **Model** | 52.5 | 50.2 | 43.5 |
 | Average, last 38 matches | 48.6 | 40.3 | 41.4 |
 | Average, last 20 | 45.5 | 42.4 | 40.3 |
 | Average, last 10 | 45.4 | 41.6 | 35.7 |
 | Average, last 5 | 43.9 | 39.6 | 34.4 |
-| Random past result | 14.1 | 14.4 | 16.2 |
+| Random past result | 14.6 | 13.1 | 19.5 |
 
-Taking expected goals from FotMob instead of FPL left the error in these three seasons unchanged (0.01%). In 2022-23, where FPL has none before gameweek 16, the error on regulars fell by 0.13% (95% interval 0.04% to 0.22%).
+How good the chances are, for regulars in the next gameweek. The Brier score is the average squared gap between the chance and what happened (lower is better), over the three seasons:
 
-The full tables are in `data/predictions/players/backtest/`: `metrics.csv` (by season, horizon, position and method), `improvement.csv` and `best_eleven.csv`.
+| | Predicted | Happened | Model | Player's last 20 | Position average |
+| --- | --- | --- | --- | --- | --- |
+| Clean sheet, club | 25.0% | 24.8% | 0.178 | 0.192 | 0.186 |
+| Clean sheet, GK and DEF | 20.9% | 21.1% | 0.158 | 0.171 | 0.166 |
+| Goal | 9.4% | 9.5% | 0.077 | 0.082 | 0.081 |
+| Assist | 8.9% | 8.8% | 0.077 | 0.083 | 0.079 |
+| 3+ saves (GK) | 51.1% | 48.1% | 0.235 | 0.271 | 0.250 |
+| 60+ minutes | 78.3% | 78.5% | 0.134 | 0.186 | 0.167 |
+
+The first row has one entry per club and match, and compares with the club's last 20 matches and the average club. On 2018-19 to 2021-22, where we have average bookmaker odds, the club chances scored 0.187 against 0.186 for chances worked out from the odds, and 0.201 for the average.
+
+The typical error of the expected minutes is 27 minutes, against 33 for the average of the player's last 20 matches.
+
+The full tables are in `data/predictions/players/backtest/`: `metrics.csv` (by season, horizon, position and method), `events.csv` (minutes and chances), `improvement.csv` and `best_eleven.csv`.
 
 ## Limits
 
-- Single matches are mostly luck. Among regulars the model's rank correlation with actual points is only 0.31 to 0.40, against 0.16 to 0.28 for the averages over 10 to 38 matches.
-- Six gameweeks ahead, the model's eleven does about as well as the last 38 matches average in 2026-27. That is only 11 gameweeks.
+- Single matches are mostly luck. Among regulars the model's rank correlation with actual points is only 0.29 to 0.40, against 0.16 to 0.28 for the averages over 10 to 38 matches.
 - Injury status is missing for most of 2025-26 and 2026-27 in the history, so the test there ran largely without it. `predict.py` does have it.
 - Fixtures several gameweeks ahead use the final schedule. Postponements and double gameweeks were not all known at the time. This holds for the baselines too.
 - Defensive contribution counts from 2016-17 to 2018-19 come from another provider. They carry the model only in the first gameweeks of 2025-26.

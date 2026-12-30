@@ -45,17 +45,17 @@ def add_baselines(df, history, seed=0):
             df.loc[group.index, 'position_average'] = pool.mean()
 
     for window in WINDOWS:
-        df = _last_average(df, history, window, f'last_{window}')
-    df = _last_average(df, history[history['post_minutes'] > 0], 10,
+        df = last_average(df, history, window, f'last_{window}')
+    df = last_average(df, history[history['post_minutes'] > 0], 10,
                        'last_10_played')
     # Regular starters, known at the deadline: 60 minutes on average or more
     # over the club's last 5 matches
-    df = _last_average(df, history, 5, 'recent_minutes', 'post_minutes')
+    df = last_average(df, history, 5, 'recent_minutes', 'post_minutes')
     df['regular'] = df['recent_minutes'] >= 60
     return df
 
 
-def _last_average(df, history, window, name, column='post_points'):
+def last_average(df, history, window, name, column='post_points'):
     """ Average of the last matches of each player before the deadline """
     average = (
         history.groupby('player_code')[column]

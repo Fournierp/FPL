@@ -1,88 +1,122 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Points model vs FPL Review</title>
-<meta name="description" content="Evaluation of a Fantasy Premier League points model, using FotMob expected goals, against FPL Review Massive Data predictions, 2021-22 GW24 to 2022-23 GW38: headline measures, gameweeks ahead, positions, prices and minutes.">
+<meta name="description" content="Evaluation of a Fantasy Premier League points model that predicts minutes, goals, assists, clean sheets and saves, against FPL Review Massive Data predictions, 2021-22 GW24 to 2022-23 GW38: headline measures, gameweeks ahead, positions, prices and minutes.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
+#hex{position:fixed;right:0;top:0;width:404px;height:100%;display:none;pointer-events:none}
+#ink stop{stop-color:light-dark(#abd2fa,#1f3270)}
+#ink stop:nth-child(2){stop-color:light-dark(#7692ff,#3950b8)}
+#ink stop:nth-child(3){stop-color:light-dark(#1b2cc1,#7692ff)}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#070f2e);--navy:light-dark(#091540,#e8efff);--blue:light-dark(#1b2cc1,#9db2ff);--indigo:light-dark(#3d518c,#abd2fa);--peri:#7692ff;--sky:light-dark(#abd2fa,#22366f);--pale:light-dark(#eef5fe,#101c49);--text:light-dark(#4a5568,#b9c4dd);--soft:light-dark(#667085,#93a1c4);--line:light-dark(#dbe5f3,#26366b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--text);font:300 17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
-#hex{position:fixed;right:0;top:0;width:404px;height:100%;display:none;color:var(--sky)}
 main{position:relative;max-width:1280px;padding:32px max(20px,env(safe-area-inset-right,0px)) 64px max(20px,env(safe-area-inset-left,0px))}
 header,section{display:block}
 header>svg{width:120px;height:120px;display:block}
 h1{font-size:clamp(36px,6vw,48px);line-height:1.15;font-weight:700;color:var(--navy);margin:20px 0 8px}
 h2{font-size:14px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin:0;padding:48px 0 16px;line-height:1.5}
 h3{font-size:18px;font-weight:600;color:var(--navy);margin:0 0 2px;line-height:1.4}
-p{margin:0 0 16px;max-width:68ch}b,strong{font-weight:600;color:var(--navy)}
-a{color:var(--blue)}a:hover{color:var(--indigo)}
-nav{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:12px}nav a{font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--indigo);text-decoration:none;padding:10px 0}nav a:hover{color:var(--blue)}
-.item{margin-bottom:28px}.item p{margin:0}
+p{margin:0 0 16px;max-width:68ch}
+b,strong{font-weight:600;color:var(--navy)}
+a{color:var(--blue)}
+a:hover{color:var(--indigo)}
+nav{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:12px}
+nav a{font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--indigo);text-decoration:none;padding:10px 0}
+nav a:hover{color:var(--blue)}
 .small{font-size:14px;color:var(--soft)}
 code{font:400 13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--indigo);overflow-wrap:anywhere}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
-th{font-weight:400;font-size:13px;color:var(--soft);text-align:left;vertical-align:bottom}td{white-space:nowrap}th,td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}td:first-child{color:var(--navy);font-weight:600;white-space:nowrap}
-/* architecture */
-.box{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:14px 16px}.box p{font-size:15px;margin:0;line-height:1.5}
-.known{background:var(--pale);border-color:var(--sky)}
-.three{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
-.down{height:30px;display:grid;place-items:center;color:var(--peri)}
-.box .out{font-weight:600;color:var(--blue);font-size:15px;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
-.sum{background:#091540;color:#dce6ff;border-radius:10px;padding:18px 20px}.sum b{color:#fff}.sum p{margin:0}.sum .f{font-size:19px;font-weight:600;color:#fff;line-height:1.5}
-/* demo */
-.demo{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:clamp(14px,3vw,24px)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+th{font-weight:400;font-size:13px;color:var(--soft);text-align:left;vertical-align:bottom}
+td{white-space:nowrap}
+th,td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}
+td:first-child{color:var(--navy);font-weight:600;white-space:nowrap}
 button{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--indigo);cursor:pointer}
 button[aria-pressed=true]{background:#1b2cc1;border-color:#1b2cc1;color:#fff}
 :is(button,select,a):focus-visible{outline:3px solid var(--peri);outline-offset:2px}
-.ctl{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));margin-bottom:20px}
 label{font-size:13px;color:var(--soft);display:grid;gap:4px}
 select{font:inherit;font-size:16px;min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--navy);padding:0 10px}
-.row{display:grid;grid-template-columns:120px minmax(0,1fr) 170px;gap:4px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
-.row h3{font-size:16px}.track{height:26px;border-radius:6px;background:var(--pale);position:relative;overflow:hidden}.track i{display:block;height:100%;background:var(--peri);border-radius:6px;transition:width .25s}
-.row .eq{text-align:right;font-size:15px}
-.tot{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;border-top:2px solid var(--navy);padding-top:14px;margin-top:4px}.tot output{font-size:48px;line-height:1.1;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
-.warn{background:var(--pale);border-radius:8px;padding:12px 14px;margin-top:14px;font-size:15px}
-/* bars */
-.bars{display:grid;gap:10px}.bars div{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 56px;gap:12px;align-items:center;font-size:15px;color:var(--navy);font-variant-numeric:tabular-nums}.bars span:last-child{text-align:right;font-weight:600}
-.bars i{display:block;height:18px;border-radius:4px;background:var(--peri);min-width:2px}.bars div:nth-child(-n+2) i{background:#1b2cc1}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .bars div:nth-child(-n+2) i{background:#9db2ff}}:root[data-theme=dark] .bars div:nth-child(-n+2) i{background:#9db2ff}
-.use{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.use span{font-size:13px;font-weight:500;border-radius:12px;padding:2px 10px;background:var(--pale);color:var(--indigo)}
-.wt{display:inline-block;width:64px;height:10px;border-radius:5px;background:var(--pale);margin-right:8px;overflow:hidden}.wt i{display:block;height:100%;background:var(--peri)}
-.yes::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--peri);margin-right:7px}.part::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:linear-gradient(90deg,var(--peri) 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px var(--peri);margin-right:7px}.no{color:var(--soft)}.no::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--soft);margin-right:7px}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:16px;margin:4px 0 24px}.facts b{display:block;font-size:30px;font-weight:700;line-height:1.2}.facts div{font-size:15px;line-height:1.4}
-@media(min-width:760px){main{padding:72px 56px}header,section{display:grid;grid-template-columns:120px minmax(0,1fr);column-gap:56px}h1{margin-top:0}h2{padding:51px 0 0;letter-spacing:.08em;font-size:13px}section>div{padding-top:48px}.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:1280px){#hex{display:block}main{padding:96px 448px 96px 96px;max-width:1500px}header,section{grid-template-columns:150px minmax(0,1fr);column-gap:64px}header>svg{width:150px;height:150px}}
-@media(max-width:560px){.row{grid-template-columns:1fr auto}.row .track{grid-column:1/-1;grid-row:2}.bars div{grid-template-columns:minmax(0,1fr) 56px}.bars .b{grid-column:1/-1;grid-row:2}.facts{grid-template-columns:1fr 1fr}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-ul{margin:0;padding-left:20px}li{margin-bottom:8px}details{margin-top:12px}summary{cursor:pointer;color:var(--indigo);font-size:15px;font-weight:600;min-height:44px;padding:9px 0}.ft td:nth-child(2){white-space:normal;min-width:180px}.ft .use{margin:0;flex-wrap:nowrap}@media(max-width:560px){.ft thead{display:none}.ft tr{display:block;border-bottom:1px solid var(--line);padding:10px 0}.ft td{display:block;border:0;padding:1px 0}.ft .use{margin-top:4px}}
-
+.no{color:var(--soft)}
+.no::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--soft);margin-right:7px}
+@media(min-width:760px){
+  main{padding:72px 56px}
+  header,section{display:grid;grid-template-columns:120px minmax(0,1fr);column-gap:56px}
+  h1{margin-top:0}
+  h2{padding:51px 0 0;letter-spacing:.08em;font-size:13px}
+  section>div{padding-top:48px}
+}
+@media(min-width:1280px){
+  #hex{display:block}
+  main{padding:96px 448px 96px 96px;max-width:1500px}
+  header,section{grid-template-columns:150px minmax(0,1fr);column-gap:64px}
+  header>svg{width:144px;height:144px}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important;scroll-behavior:auto!important}
+}
+ul{margin:0;padding-left:20px}
+li{margin-bottom:8px}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--indigo);font-size:15px;font-weight:600;min-height:44px;padding:9px 0}
 :root{--ours:light-dark(#1b2cc1,#d3deff);--rev:light-dark(#7692ff,#6f8cff)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.res td:first-child{white-space:normal;line-height:1.4}.res td:first-child small{display:block;font-weight:300;font-size:14px;color:var(--soft)}.res td{font-size:17px}.res th:not(:first-child),.res td:not(:first-child){text-align:right}.res tr>:last-child{padding-right:0}.res .best{font-weight:700;color:var(--navy)}
-.gap{list-style:none;padding:0;margin:0 0 28px;position:relative}.gap li{display:grid;grid-template-columns:170px minmax(0,1fr) 56px;gap:14px;align-items:center;margin:0;min-height:36px;font-size:15px;color:var(--navy);font-variant-numeric:tabular-nums}.gap .v{text-align:right;font-weight:600;position:relative}
-.pl{position:relative;height:36px;display:block}.pl i{position:absolute;display:block}.z{top:0;bottom:0;width:2px;margin-left:-1px;background:var(--sky)}.r{top:15px;height:6px;border-radius:3px;background:var(--ours);opacity:.3}.d{top:11px;width:14px;height:14px;border-radius:50%;margin-left:-7px;background:var(--ours);border:2px solid var(--ours)}.un .d{background:var(--bg)}
-.ax .pl{height:20px}.ax .pl span{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--soft)}
-.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--soft);margin:0 0 12px}.key span{display:inline-flex;align-items:center;gap:7px}.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--ours);background:var(--ours)}.dot.o{background:transparent}
-@media(max-width:560px){.gap li{grid-template-columns:minmax(0,1fr) 56px;gap:0 12px;margin-bottom:6px}.gap .pl{grid-column:1/-1;grid-row:2;height:24px}.gap .r{top:9px}.gap .d{top:5px}.gap .ax .pl{grid-row:1}.res th,.res td{padding-right:10px}.res td{font-size:16px}.res td:first-child{font-size:15px}}
+.res td:first-child{white-space:normal;line-height:1.4}
+.res td:first-child small{display:block;font-weight:300;font-size:14px;color:var(--soft)}
+.res td{font-size:17px}
+.res th:not(:first-child),.res td:not(:first-child){text-align:right}
+.res tr>:last-child{padding-right:0}
+.res .best{font-weight:700;color:var(--navy)}
+.gap{list-style:none;padding:0;margin:0 0 28px;position:relative}
+.gap li{display:grid;grid-template-columns:170px minmax(0,1fr) 56px;gap:14px;align-items:center;margin:0;min-height:36px;font-size:15px;color:var(--navy);font-variant-numeric:tabular-nums}
+.gap .v{text-align:right;font-weight:600;position:relative}
+.pl{position:relative;height:36px;display:block}
+.pl i{position:absolute;display:block}
+.z{top:0;bottom:0;width:2px;margin-left:-1px;background:var(--sky)}
+.r{top:15px;height:6px;border-radius:3px;background:var(--ours);opacity:.3}
+.d{top:11px;width:14px;height:14px;border-radius:50%;margin-left:-7px;background:var(--ours);border:2px solid var(--ours)}
+.un .d{background:var(--bg)}
+.ax .pl{height:20px}
+.ax .pl span{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--soft);margin:0 0 12px}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--ours);background:var(--ours)}
+.dot.o{background:transparent}
+@media(max-width:560px){
+  .gap li{grid-template-columns:minmax(0,1fr) 56px;gap:0 12px;margin-bottom:6px}
+  .gap .pl{grid-column:1/-1;grid-row:2;height:24px}
+  .gap .r{top:9px}
+  .gap .d{top:5px}
+  .gap .ax .pl{grid-row:1}
+  .res th,.res td{padding-right:10px}
+  .res td{font-size:16px}
+  .res td:first-child{font-size:15px}
+}
 </style></head><body>
-<svg id="hex" aria-hidden="true"><defs><pattern id="hx" width="28" height="49" patternUnits="userSpaceOnUse"><path fill="currentColor" d="M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9v12.7l10.99 6.34 11-6.35V17.9l-11-6.34L3 17.9zM0 15l12.98-7.5V0h-2v6.35L0 12.69v2.3zm0 18.5L12.98 41v8h-2v-6.85L0 35.81v-2.3zM15 0v7.5L27.99 15H28v-2.31h-.01L17 6.35V0h-2zm0 49v-8l12.99-7.5H28v2.31h-.01L17 42.15V49h-2z"/></pattern></defs><rect width="100%" height="100%" fill="url(#hx)"/></svg>
+<svg id="hex" aria-hidden="true"><defs>
+<pattern id="tile" width="28" height="49" patternUnits="userSpaceOnUse"><path fill="#fff" d="M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9v12.7l10.99 6.34 11-6.35V17.9l-11-6.34L3 17.9zM0 15l12.98-7.5V0h-2v6.35L0 12.69v2.3zm0 18.5L12.98 41v8h-2v-6.85L0 35.81v-2.3zM15 0v7.5L27.99 15H28v-2.31h-.01L17 6.35V0h-2zm0 49v-8l12.99-7.5H28v2.31h-.01L17 42.15V49h-2z"/></pattern>
+<linearGradient id="ink" x2="1" y2="1"><stop/><stop offset=".55"/><stop offset="1"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#fff"/></linearGradient>
+<mask id="tiles"><rect width="404" height="100%" fill="url(#tile)"/></mask>
+<mask id="fading"><rect width="404" height="100%" fill="url(#fade)"/></mask></defs>
+<g mask="url(#fading)"><rect width="404" height="100%" fill="url(#ink)" mask="url(#tiles)"/></g></svg>
 <main>
 <header>
-<svg viewBox="0 0 150 150" role="img" aria-label="A football"><defs><clipPath id="c"><circle cx="75" cy="75" r="73"/></clipPath></defs><circle cx="75" cy="75" r="73" fill="#eef5fe"/><g clip-path="url(#c)"><path d="M150 40v70c-20 30-60 45-100 38 60-5 95-45 100-108z" fill="#abd2fa"/><g fill="#091540"><path d="M75 48l26 19-10 30H59L49 67z"/><path d="M75-12l24 17-9 14H60L51 5z"/><path d="M152 40l-8 30-17-2-11-26 14-13z"/><path d="M-2 40l22-11 14 13-11 26-17 2z"/><path d="M126 140l-27-1-5-17 22-17 17 9z"/><path d="M24 140l-7-26 17-9 22 17-5 17z"/></g><g stroke="#091540" stroke-width="3" fill="none"><path d="M75 48V19M101 67l15-25M91 97l3 25M59 97l-3 25M49 67L34 42M60 19L34 42M90 19l26 23M127 68l-11 37M23 68l11 37M56 122h38"/></g></g><circle cx="75" cy="75" r="73" fill="none" stroke="#091540" stroke-width="3"/></svg>
+<svg viewBox="0 0 24 24" role="img" aria-label="A pixel art football" shape-rendering="crispEdges"><path style="fill:light-dark(#091540,#7692ff)" d="M10 0h4v1h-4zM7 1h3v1h-3zM14 1h3v1h-3zM5 2h2v1h-2zM17 2h2v1h-2zM4 3h1v1h-1zM19 3h1v1h-1zM3 4h1v1h-1zM20 4h1v1h-1zM2 5h1v1h-1zM21 5h1v1h-1zM2 6h1v1h-1zM21 6h1v1h-1zM1 7h1v1h-1zM22 7h1v1h-1zM1 8h1v1h-1zM22 8h1v1h-1zM1 9h1v1h-1zM22 9h1v1h-1zM0 10h1v1h-1zM23 10h1v1h-1zM0 11h1v1h-1zM23 11h1v1h-1zM0 12h1v1h-1zM23 12h1v1h-1zM0 13h1v1h-1zM23 13h1v1h-1zM1 14h1v1h-1zM22 14h1v1h-1zM1 15h1v1h-1zM22 15h1v1h-1zM1 16h1v1h-1zM22 16h1v1h-1zM2 17h1v1h-1zM21 17h1v1h-1zM2 18h1v1h-1zM21 18h1v1h-1zM3 19h1v1h-1zM20 19h1v1h-1zM4 20h1v1h-1zM19 20h1v1h-1zM5 21h2v1h-2zM17 21h2v1h-2zM7 22h3v1h-3zM14 22h3v1h-3zM10 23h4v1h-4z"/><path style="fill:#091540" d="M10 1h4v1h-4zM9 2h6v1h-6zM10 3h4v1h-4zM3 5h1v1h-1zM20 5h1v1h-1zM3 6h1v1h-1zM20 6h1v1h-1zM2 7h3v1h-3zM19 7h3v1h-3zM2 8h3v1h-3zM19 8h3v1h-3zM2 9h2v1h-2zM11 9h2v1h-2zM20 9h2v1h-2zM1 10h3v1h-3zM9 10h6v1h-6zM20 10h3v1h-3zM1 11h2v1h-2zM8 11h8v1h-8zM21 11h2v1h-2zM8 12h8v1h-8zM9 13h6v1h-6zM9 14h6v1h-6zM3 18h4v1h-4zM17 18h4v1h-4zM4 19h4v1h-4zM16 19h4v1h-4zM5 20h4v1h-4zM15 20h4v1h-4zM7 21h2v1h-2zM15 21h2v1h-2z"/><path style="fill:#3d518c" d="M11 4h2v1h-2zM11 5h2v1h-2zM11 6h2v1h-2zM11 7h2v1h-2zM11 8h2v1h-2zM4 9h2v1h-2zM18 9h2v1h-2zM6 10h3v1h-3zM15 10h3v1h-3zM9 15h1v1h-1zM14 15h1v1h-1zM8 16h1v1h-1zM15 16h1v1h-1zM7 17h2v1h-2zM15 17h2v1h-2zM7 18h1v1h-1zM16 18h1v1h-1z"/><path style="fill:#fff" d="M7 2h2v1h-2zM15 2h2v1h-2zM5 3h5v1h-5zM14 3h4v1h-4zM4 4h7v1h-7zM13 4h6v1h-6zM4 5h7v1h-7zM13 5h6v1h-6zM4 6h7v1h-7zM13 6h6v1h-6zM5 7h6v1h-6zM13 7h6v1h-6zM5 8h6v1h-6zM13 8h6v1h-6zM6 9h5v1h-5zM13 9h5v1h-5zM4 10h2v1h-2zM18 10h1v1h-1zM3 11h5v1h-5zM16 11h3v1h-3zM1 12h7v1h-7zM16 12h3v1h-3zM1 13h8v1h-8zM15 13h4v1h-4zM2 14h7v1h-7zM15 14h3v1h-3zM2 15h7v1h-7zM10 15h4v1h-4zM15 15h2v1h-2zM2 16h6v1h-6zM9 16h6v1h-6zM3 17h4v1h-4zM9 17h6v1h-6zM8 18h6v1h-6zM8 19h2v1h-2z"/><path style="fill:#abd2fa" d="M18 3h1v1h-1zM19 4h1v1h-1zM19 5h1v1h-1zM19 6h1v1h-1zM19 10h1v1h-1zM19 11h2v1h-2zM19 12h4v1h-4zM19 13h4v1h-4zM18 14h4v1h-4zM17 15h5v1h-5zM16 16h6v1h-6zM17 17h4v1h-4zM14 18h2v1h-2zM10 19h6v1h-6zM9 20h6v1h-6zM9 21h6v1h-6zM10 22h4v1h-4z"/></svg>
 <div><h1>Our model vs FPL Review</h1>
-<p><b>FPL Review is slightly better.</b> Its typical miss is about 1.3% smaller for the next gameweek, and the gap shrinks further ahead.</p>
+<p><b>FPL Review is slightly better.</b> Its typical miss is about 1.6% smaller for the next gameweek, and from four gameweeks ahead the two are too close to call.</p>
 <nav aria-label="Sections"><a href="#result">Result</a><a href="#ahead">Further ahead</a><a href="#who">Player types</a><a href="#why">Why</a><a href="#limits">Limits</a></nav></div>
 </header>
 
 <section id="result"><h2>Result</h2><div>
 <p>Next gameweek, over the same 52 gameweeks.</p>
 <div class="scroll"><table class="res"><thead><tr><th>Measure</th><th>Our model</th><th>FPL Review</th><th>Last 20 matches average</th></tr></thead><tbody>
-<tr><td>Typical miss (RMSE), in points<small>Lower is better. FPL Review wins.</small></td><td>3.12</td><td class="best">3.08</td><td>3.31</td></tr>
+<tr><td>Typical miss (RMSE), in points<small>Lower is better. FPL Review wins.</small></td><td>3.13</td><td class="best">3.08</td><td>3.31</td></tr>
 <tr><td>Right order of players<small>1 is perfect. FPL Review wins.</small></td><td>0.39</td><td class="best">0.43</td><td>0.26</td></tr>
-<tr><td>Points from its best <span style="white-space:nowrap">4-4-2</span><small>Higher is better. Too close to call.</small></td><td>67.9</td><td>69.4</td><td>59.6</td></tr>
+<tr><td>Points from its best <span style="white-space:nowrap">4-4-2</span><small>Higher is better. FPL Review wins, but only just beyond what luck could explain.</small></td><td>65.3</td><td class="best">69.4</td><td>59.6</td></tr>
 </tbody></table></div>
 <p class="small" style="margin-top:12px">The first two rows, and everything below, cover regular starters: 60 minutes or more on average over the last five matches. The <span style="white-space:nowrap">4-4-2</span> picks from everyone, with no budget.</p>
 </div></section>
@@ -90,34 +124,34 @@ ul{margin:0;padding-left:20px}li{margin-bottom:8px}details{margin-top:12px}summa
 <section id="ahead"><h2>Further ahead</h2><div>
 <p>How much bigger our typical miss is than FPL Review’s.</p>
 <div class="key"><span><i class="dot"></i>Clear difference</span><span><i class="dot o"></i>Too close to call</span><span>Bar: 95% interval</span></div>
-<ul class="gap"><li class="cl"><span>Next gameweek</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:34.61%;width:22.97%"></i><i class="d" style="left:45.83%"></i></span><span class="v" title="95% interval 0.7% to 1.9%">+1.3%<em class="vh">, FPL Review better, 95% interval 0.7% to 1.9%</em></span></li>
-<li class="cl"><span>2 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:34.07%;width:20.58%"></i><i class="d" style="left:44.36%"></i></span><span class="v" title="95% interval 0.7% to 1.7%">+1.2%<em class="vh">, FPL Review better, 95% interval 0.7% to 1.7%</em></span></li>
-<li class="cl"><span>3 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:23.06%;width:22.08%"></i><i class="d" style="left:34.26%"></i></span><span class="v" title="95% interval 0.2% to 1.3%">+0.7%<em class="vh">, FPL Review better, 95% interval 0.2% to 1.3%</em></span></li>
-<li class="cl"><span>4 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:20.80%;width:23.24%"></i><i class="d" style="left:32.37%"></i></span><span class="v" title="95% interval 0.0% to 1.2%">+0.6%<em class="vh">, FPL Review better, 95% interval 0.0% to 1.2%</em></span></li>
-<li class="un"><span>5 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:14.90%;width:26.78%"></i><i class="d" style="left:27.99%"></i></span><span class="v" title="95% interval -0.3% to 1.1%">+0.4%<em class="vh">, too close to call, 95% interval -0.3% to 1.1%</em></span></li>
-<li class="un"><span>6 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:7.39%;width:33.50%"></i><i class="d" style="left:25.27%"></i></span><span class="v" title="95% interval -0.6% to 1.0%">+0.3%<em class="vh">, too close to call, 95% interval -0.6% to 1.0%</em></span></li>
-<li class="ax" aria-hidden="true"><span></span><span class="pl"><span style="left:0%">-1%</span><span style="left:20%">0</span><span style="left:40%">+1%</span><span style="left:60%">+2%</span><span style="left:80%">+3%</span><span style="left:100%">+4%</span></span><span></span></li></ul>
+<ul class="gap"><li class="cl"><span>Next gameweek</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:32.61%;width:19.98%"></i><i class="d" style="left:42.58%"></i></span><span class="v" title="95% interval 1.0% to 2.2%">+1.6%<em class="vh">, FPL Review better, 95% interval 1.0% to 2.2%</em></span></li>
+<li class="cl"><span>2 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:25.13%;width:17.77%"></i><i class="d" style="left:34.01%"></i></span><span class="v" title="95% interval 0.5% to 1.6%">+1.0%<em class="vh">, FPL Review better, 95% interval 0.5% to 1.6%</em></span></li>
+<li class="cl"><span>3 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:17.72%;width:16.89%"></i><i class="d" style="left:26.33%"></i></span><span class="v" title="95% interval 0.1% to 1.1%">+0.6%<em class="vh">, FPL Review better, 95% interval 0.1% to 1.1%</em></span></li>
+<li class="un"><span>4 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:15.80%;width:18.16%"></i><i class="d" style="left:25.17%"></i></span><span class="v" title="95% interval -0.1% to 1.0%">+0.5%<em class="vh">, too close to call, 95% interval -0.1% to 1.0%</em></span></li>
+<li class="un"><span>5 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:10.17%;width:21.48%"></i><i class="d" style="left:21.13%"></i></span><span class="v" title="95% interval -0.4% to 0.9%">+0.3%<em class="vh">, too close to call, 95% interval -0.4% to 0.9%</em></span></li>
+<li class="un"><span>6 gameweeks ahead</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:3.48%;width:26.87%"></i><i class="d" style="left:17.95%"></i></span><span class="v" title="95% interval -0.8% to 0.8%">+0.1%<em class="vh">, too close to call, 95% interval -0.8% to 0.8%</em></span></li>
+<li class="ax" aria-hidden="true"><span></span><span class="pl"><span style="left:0.00%">-1%</span><span style="left:16.67%">0</span><span style="left:33.33%">+1%</span><span style="left:50.00%">+2%</span><span style="left:66.67%">+3%</span><span style="left:83.33%">+4%</span><span style="left:100.00%">+5%</span></span><span></span></li></ul>
 </div></section>
 
 <section id="who"><h2>Player types</h2><div>
-<p>Same chart, next gameweek. FPL Review is a little ahead everywhere, most clearly for defenders and midfielders.</p>
-<h3>Position</h3><ul class="gap"><li class="un"><span>Goalkeepers</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:7.09%;width:55.94%"></i><i class="d" style="left:34.85%"></i></span><span class="v" title="95% interval -0.6% to 2.2%">+0.7%<em class="vh">, too close to call, 95% interval -0.6% to 2.2%</em></span></li>
-<li class="cl"><span>Defenders</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:28.61%;width:34.47%"></i><i class="d" style="left:45.96%"></i></span><span class="v" title="95% interval 0.4% to 2.2%">+1.3%<em class="vh">, FPL Review better, 95% interval 0.4% to 2.2%</em></span></li>
-<li class="cl"><span>Midfielders</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:28.71%;width:41.21%"></i><i class="d" style="left:48.18%"></i></span><span class="v" title="95% interval 0.4% to 2.5%">+1.4%<em class="vh">, FPL Review better, 95% interval 0.4% to 2.5%</em></span></li>
-<li class="un"><span>Forwards</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:9.63%;width:74.04%"></i><i class="d" style="left:46.45%"></i></span><span class="v" title="95% interval -0.5% to 3.2%">+1.3%<em class="vh">, too close to call, 95% interval -0.5% to 3.2%</em></span></li>
-<li class="ax" aria-hidden="true"><span></span><span class="pl"><span style="left:0%">-1%</span><span style="left:20%">0</span><span style="left:40%">+1%</span><span style="left:60%">+2%</span><span style="left:80%">+3%</span><span style="left:100%">+4%</span></span><span></span></li></ul>
-<h3>Price</h3><ul class="gap"><li class="cl"><span>Up to £5.0m</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:25.45%;width:27.69%"></i><i class="d" style="left:38.99%"></i></span><span class="v" title="95% interval 0.3% to 1.7%">+0.9%<em class="vh">, FPL Review better, 95% interval 0.3% to 1.7%</em></span></li>
-<li class="cl"><span>£5.1m to £8.0m</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:33.40%;width:36.02%"></i><i class="d" style="left:51.67%"></i></span><span class="v" title="95% interval 0.7% to 2.5%">+1.6%<em class="vh">, FPL Review better, 95% interval 0.7% to 2.5%</em></span></li>
-<li class="un"><span>Over £8.0m</span><span class="pl" aria-hidden="true"><i class="z" style="left:20.00%"></i><i class="r" style="left:18.86%;width:69.56%"></i><i class="d" style="left:50.18%"></i></span><span class="v" title="95% interval -0.1% to 3.4%">+1.5%<em class="vh">, too close to call, 95% interval -0.1% to 3.4%</em></span></li>
-<li class="ax" aria-hidden="true"><span></span><span class="pl"><span style="left:0%">-1%</span><span style="left:20%">0</span><span style="left:40%">+1%</span><span style="left:60%">+2%</span><span style="left:80%">+3%</span><span style="left:100%">+4%</span></span><span></span></li></ul>
+<p>Same chart, next gameweek. FPL Review is a little ahead everywhere, except for goalkeepers, where it is too close to call. The gap is largest for expensive players.</p>
+<h3>Position</h3><ul class="gap"><li class="un"><span>Goalkeepers</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:4.45%;width:45.72%"></i><i class="d" style="left:26.96%"></i></span><span class="v" title="95% interval -0.7% to 2.0%">+0.6%<em class="vh">, too close to call, 95% interval -0.7% to 2.0%</em></span></li>
+<li class="cl"><span>Defenders</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:25.68%;width:31.39%"></i><i class="d" style="left:41.24%"></i></span><span class="v" title="95% interval 0.5% to 2.4%">+1.5%<em class="vh">, FPL Review better, 95% interval 0.5% to 2.4%</em></span></li>
+<li class="cl"><span>Midfielders</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:27.69%;width:33.75%"></i><i class="d" style="left:43.23%"></i></span><span class="v" title="95% interval 0.7% to 2.7%">+1.6%<em class="vh">, FPL Review better, 95% interval 0.7% to 2.7%</em></span></li>
+<li class="cl"><span>Forwards</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:27.66%;width:61.34%"></i><i class="d" style="left:58.56%"></i></span><span class="v" title="95% interval 0.7% to 4.3%">+2.5%<em class="vh">, FPL Review better, 95% interval 0.7% to 4.3%</em></span></li>
+<li class="ax" aria-hidden="true"><span></span><span class="pl"><span style="left:0.00%">-1%</span><span style="left:16.67%">0</span><span style="left:33.33%">+1%</span><span style="left:50.00%">+2%</span><span style="left:66.67%">+3%</span><span style="left:83.33%">+4%</span><span style="left:100.00%">+5%</span></span><span></span></li></ul>
+<h3>Price</h3><ul class="gap"><li class="cl"><span>Up to £5.0m</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:22.51%;width:24.89%"></i><i class="d" style="left:34.73%"></i></span><span class="v" title="95% interval 0.4% to 1.8%">+1.1%<em class="vh">, FPL Review better, 95% interval 0.4% to 1.8%</em></span></li>
+<li class="cl"><span>£5.1m to £8.0m</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:27.98%;width:31.09%"></i><i class="d" style="left:43.49%"></i></span><span class="v" title="95% interval 0.7% to 2.5%">+1.6%<em class="vh">, FPL Review better, 95% interval 0.7% to 2.5%</em></span></li>
+<li class="cl"><span>Over £8.0m</span><span class="pl" aria-hidden="true"><i class="z" style="left:16.67%"></i><i class="r" style="left:41.96%;width:56.89%"></i><i class="d" style="left:69.70%"></i></span><span class="v" title="95% interval 1.5% to 4.9%">+3.2%<em class="vh">, FPL Review better, 95% interval 1.5% to 4.9%</em></span></li>
+<li class="ax" aria-hidden="true"><span></span><span class="pl"><span style="left:0.00%">-1%</span><span style="left:16.67%">0</span><span style="left:33.33%">+1%</span><span style="left:50.00%">+2%</span><span style="left:66.67%">+3%</span><span style="left:83.33%">+4%</span><span style="left:100.00%">+5%</span></span><span></span></li></ul>
 </div></section>
 
 <section id="why"><h2>Why</h2><div>
-<p><b>FPL Review is better at spotting who won’t play.</b> Those players are 10% of predictions but 44% of the gap.</p>
+<p><b>FPL Review is better at spotting who won’t play.</b> Those players are 10% of predictions but 50% of the gap.</p>
 <div class="scroll"><table class="res"><thead><tr><th>Average points, by minutes played</th><th>Our model</th><th>FPL Review</th><th>Scored</th></tr></thead><tbody>
-<tr><td>Did not play</td><td>1.98</td><td>1.63</td><td class="best">0.00</td></tr>
-<tr><td>1 to 59</td><td>2.78</td><td>2.82</td><td class="best">1.21</td></tr>
-<tr><td>60 or more</td><td>3.31</td><td>3.42</td><td class="best">3.85</td></tr>
+<tr><td>Did not play</td><td>2.07</td><td>1.63</td><td class="best">0.00</td></tr>
+<tr><td>1 to 59</td><td>2.82</td><td>2.82</td><td class="best">1.21</td></tr>
+<tr><td>60 or more</td><td>3.29</td><td>3.42</td><td class="best">3.85</td></tr>
 </tbody></table></div>
 </div></section>
 
