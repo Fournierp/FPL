@@ -2,6 +2,8 @@
 import argparse
 import difflib
 import io
+import json
+import lzma
 import os
 import re
 import subprocess
@@ -15,6 +17,9 @@ import requests
 API = 'https://fantasy.premierleague.com/api'
 ARCHIVE_URL = 'https://github.com/vaastav/Fantasy-Premier-League.git'
 ARCHIVE = 'data/fpl_official/vaastav/archive'
+# Four copies a day of FPL's player list since April 2021
+NEWS_URL = 'https://github.com/Randdalf/fplcache.git'
+NEWS_ARCHIVE = 'data/fpl_official/fplcache'
 OUTPUT = 'data/player_history'
 OFFICIAL = os.path.join(OUTPUT, 'official')
 
@@ -25,6 +30,7 @@ DEADLINE_MARGIN = pd.Timedelta(minutes=90)
 # Share of players whose season total must equal the total up to the previous
 # gameweek for a snapshot to count as taken between the two gameweeks.
 SNAPSHOT_MATCH = 0.99
+MAX_NEWS_AGE = pd.Timedelta(days=2)
 
 # Post-match FPL columns: archive name -> output name
 FPL_POST = {
@@ -44,7 +50,8 @@ FPL_POST = {
 SNAPSHOT_COLUMNS = {
     'ep_next': 'ep_next', 'form': 'form', 'points_per_game': 'points_per_game',
     'status': 'status', 'chance_of_playing_next_round': 'chance_of_playing',
-    'penalties_order': 'penalties_order',
+    'penalties_order': 'penalties_order', 'news': 'news',
+    'news_added': 'news_added',
 }
 FBREF_POST = {
     'Min': 'minutes', 'Expected xG': 'xg', 'Expected npxG': 'npxg',
@@ -68,19 +75,25 @@ SIDE = ['season', 'fixture', 'was_home']
 
 # Archive access
 
-def git(*args):
+def git(*args, folder=ARCHIVE):
     return subprocess.run(
-        ['git', '-C', ARCHIVE, *args], check=True, capture_output=True).stdout
+        ['git', '-C', folder, *args], check=True, capture_output=True).stdout
 
 
-def prepare_archive(update):
-    """Clone the archive's history without the file contents."""
-    if not os.path.exists(os.path.join(ARCHIVE, '.git')):
+def prepare_archive(url, folder, update):
+    """Clone an archive's history without the file contents."""
+    if not os.path.exists(os.path.join(folder, '.git')):
         subprocess.run(['git', 'clone', '--filter=blob:none', '--no-checkout',
-                        ARCHIVE_URL, ARCHIVE], check=True)
+                        url, folder], check=True)
     elif update:
-        git('fetch', 'origin')
-        git('update-ref', 'HEAD', 'origin/HEAD')
+        git('fetch', 'origin', folder=folder)
+        git('update-ref', 'HEAD', 'origin/HEAD', folder=folder)
+
+
+def download(blobs, folder=ARCHIVE):
+    """Fetch many file versions in one request."""
+    git('-c', 'fetch.negotiationAlgorithm=noop', 'fetch', 'origin', '--no-tags',
+        '--no-write-fetch-head', '--filter=blob:none', *blobs, folder=folder)
 
 
 def prefetch(ref, seasons):
@@ -94,9 +107,7 @@ def prefetch(ref, seasons):
     blobs = {line.split()[3] for line in log.decode().splitlines()}
     tree = git('ls-tree', ref, *paths).decode()
     blobs |= {line.split()[2] for line in tree.splitlines()}
-    blobs = sorted(blobs - {'0' * 40})
-    git('-c', 'fetch.negotiationAlgorithm=noop', 'fetch', 'origin', '--no-tags',
-        '--no-write-fetch-head', '--filter=blob:none', *blobs)
+    download(sorted(blobs - {'0' * 40}))
 
 
 def read_archive(ref, path):
@@ -215,7 +226,8 @@ def load_snapshots(ref, season, history):
 
     A version of players_raw.csv is used for a gameweek only if it was
     committed before the deadline and its season totals equal the points
-    scored up to the previous gameweek.
+    scored up to the previous gameweek. The second archive's copies replace
+    these where it has one, since they are taken closer to the deadline.
     """
     path = f'data/{season}/players_raw.csv'
     deadlines = history.groupby('gw').kickoff_time.min() - DEADLINE_MARGIN
@@ -239,22 +251,63 @@ def load_snapshots(ref, season, history):
             before = totals[previous[gw]].reindex(players.index).fillna(0)
             if players.total_points.eq(before).mean() < SNAPSHOT_MATCH:
                 continue
-        snapshot = pd.DataFrame({'gw': gw, 'element': players.index})
-        for column, name in SNAPSHOT_COLUMNS.items():
-            values = (players[column].replace('None', np.nan).to_numpy()
-                      if column in players else np.nan)
-            snapshot['pre_' + name] = values
-            if name != 'status':
-                snapshot['pre_' + name] = pd.to_numeric(snapshot['pre_' + name])
-        # FPL publishes no forecast when no next gameweek is scheduled.
-        if snapshot.pre_ep_next.fillna(0).eq(0).all():
-            snapshot['pre_ep_next'] = np.nan
-        snapshot['pre_snapshot_hours'] = round(
-            (deadline - date).total_seconds() / 3600, 1)
-        snapshots[gw] = snapshot  # the latest one before the deadline wins
+        # the latest one before the deadline wins
+        snapshots[gw] = to_snapshot(players, gw, deadline - date)
+    snapshots.update(load_news_archive(deadlines))
     if not snapshots:
         return pd.DataFrame(columns=['gw', 'element'])
     return pd.concat(snapshots.values(), ignore_index=True)
+
+
+def to_snapshot(players, gw, age):
+    """The columns known before the deadline of `gw`, one row per player."""
+    snapshot = pd.DataFrame({'gw': gw, 'element': players.index})
+    for column, name in SNAPSHOT_COLUMNS.items():
+        values = (players[column].replace(['None', ''], np.nan).to_numpy()
+                  if column in players else np.nan)
+        snapshot['pre_' + name] = values
+        if name not in ('status', 'news', 'news_added'):
+            snapshot['pre_' + name] = pd.to_numeric(snapshot['pre_' + name])
+    # The day is enough, and keeps the files small
+    snapshot['pre_news_added'] = snapshot.pre_news_added.str[:10]
+    # FPL publishes no forecast when no next gameweek is scheduled.
+    if snapshot.pre_ep_next.fillna(0).eq(0).all():
+        snapshot['pre_ep_next'] = np.nan
+    snapshot['pre_snapshot_hours'] = round(age.total_seconds() / 3600, 1)
+    return snapshot
+
+
+def load_news_archive(deadlines):
+    """Last copy of FPL's player list before each deadline, by gameweek."""
+    listed = git('ls-tree', '-r', 'HEAD', 'cache/', folder=NEWS_ARCHIVE)
+    copies = pd.DataFrame(
+        [(line.split()[2], line.split()[3]) for line in
+         listed.decode().splitlines() if line.endswith('.json.xz')],
+        columns=['blob', 'path'])
+    copies['date'] = pd.to_datetime(
+        copies.path.str.extract(r'cache/(.+)\.json')[0],
+        format='%Y/%m/%d/%H%M', utc=True)
+    copies = copies.sort_values('date')
+    wanted = {}
+    for gw, deadline in deadlines.items():
+        earlier = copies[copies.date < deadline]
+        if len(earlier) and deadline - earlier.date.iloc[-1] < MAX_NEWS_AGE:
+            wanted[gw] = earlier.iloc[-1]
+    if not wanted:
+        return {}
+    download(sorted({copy.blob for copy in wanted.values()}), NEWS_ARCHIVE)
+
+    snapshots = {}
+    for gw, copy in wanted.items():
+        data = json.loads(lzma.decompress(
+            git('cat-file', 'blob', copy.blob, folder=NEWS_ARCHIVE)))
+        # 2024-25 GW15: the copy already belongs to the gameweek after
+        if [e['id'] for e in data['events'] if e['is_next']] != [gw]:
+            continue
+        players = pd.DataFrame(data['elements']).set_index('id')
+        players = players[players.element_type.isin(POSITIONS)]
+        snapshots[gw] = to_snapshot(players, gw, deadlines[gw] - copy.date)
+    return snapshots
 
 
 # Name matching
@@ -482,13 +535,14 @@ def check(fixtures, gameweeks):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--update', action='store_true',
-                        help='fetch the latest archive first')
+                        help='fetch the latest archives first')
     parser.add_argument('--live', action='store_true',
                         help='add finished gameweeks from the FPL site')
     parser.add_argument('--ref', default='HEAD', help='archive commit to use')
     args = parser.parse_args()
 
-    prepare_archive(args.update)
+    prepare_archive(ARCHIVE_URL, ARCHIVE, args.update)
+    prepare_archive(NEWS_URL, NEWS_ARCHIVE, args.update)
     ref = git('rev-parse', args.ref).decode().strip()
     print('Archive commit', ref)
     listed = git('ls-tree', '--name-only', ref, 'data/').decode().split()
