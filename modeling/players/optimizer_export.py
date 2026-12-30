@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from predict import get, predict_next
+from predict import HORIZON, get, predict_next
 
 OUTPUT = 'data/predictions/optimizer'
 POSITIONS = {1: 'GK', 2: 'DF', 3: 'MD', 4: 'FW'}
@@ -123,8 +123,8 @@ def main():
     parser.add_argument('--optimizer', type=Path,
                         help='FPL-Optimization folder to write to '
                              f'(default: write to {OUTPUT})')
-    parser.add_argument('--horizon', type=int, default=6,
-                        help='gameweeks to predict (tested up to 6)')
+    parser.add_argument('--horizon', type=int, default=HORIZON,
+                        help=f'gameweeks to predict (tested up to {HORIZON})')
     args = parser.parse_args()
 
     folder = Path(OUTPUT)

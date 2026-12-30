@@ -12,7 +12,7 @@ from points_model import TRAIN_HORIZONS, PointsModel, per_gameweek
 OUTPUT = 'data/predictions/players/backtest'
 SEASONS = ['2024-25', '2025-26', '2026-27']
 FIRST_SEASON = '2017-18'  # The season before only feeds the averages
-HORIZONS = (1, 2, 3, 4, 5, 6)
+HORIZONS = range(1, 9)
 REFIT_EVERY = 6
 FORMATION = {'GK': 1, 'DEF': 4, 'MID': 4, 'FWD': 2}
 PREDICTORS = ['model'] + NAMES
